@@ -53,6 +53,36 @@ CREATE INDEX IF NOT EXISTS belepesi_probak_ip_idopont_idx ON belepesi_probak (ip
 
 
 -- =====================================================================
+-- Számlázás (2. bővítés). Meglévő adatbázisnál ugyanez: db/migracio-02-szamlazas.sql
+-- =====================================================================
+
+-- "Számlát kérek": a számlához a vendég címe is kell. Csak akkor kérjük, ha számlát kér
+-- (adattakarékosság) – különben a három címmező üres (NULL) marad.
+ALTER TABLE foglalasok ADD COLUMN IF NOT EXISTS szamlat_ker boolean NOT NULL DEFAULT false;
+ALTER TABLE foglalasok ADD COLUMN IF NOT EXISTS szamla_irsz text CHECK (szamla_irsz ~ '^[0-9]{4}$');
+ALTER TABLE foglalasok ADD COLUMN IF NOT EXISTS szamla_telepules text CHECK (char_length(szamla_telepules) BETWEEN 2 AND 60);
+ALTER TABLE foglalasok ADD COLUMN IF NOT EXISTS szamla_cim text CHECK (char_length(szamla_cim) BETWEEN 3 AND 150);
+
+-- A kiállított számlák és nyugták. Egy foglaláshoz LEGFELJEBB EGY bizonylat tartozhat:
+-- ezt a foglalas_id UNIQUE megkötése garantálja – akkor is, ha valaki kétszer kattint,
+-- vagy két böngészőfülről egyszerre próbálja.
+CREATE TABLE IF NOT EXISTS bizonylatok (
+  id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  foglalas_id   bigint NOT NULL UNIQUE REFERENCES foglalasok (id),
+  tipus         text    NOT NULL CHECK (tipus IN ('szamla', 'nyugta')),
+  fizmod        text    NOT NULL CHECK (fizmod IN ('keszpenz', 'atutalas')),
+  osszeg_ft     integer NOT NULL CHECK (osszeg_ft > 0),
+
+  -- 'folyamatban': épp hívjuk a Számlázz.hu-t   'kesz': elkészült   'hiba': nem sikerült
+  statusz       text NOT NULL DEFAULT 'folyamatban' CHECK (statusz IN ('folyamatban', 'kesz', 'hiba')),
+  bizonylatszam text,          -- a Számlázz.hu adja, pl. "E-ABC-2026-12"
+  uzenet        text,          -- hibaüzenet, vagy figyelmeztetés (pl. "a nyugta e-mailje nem ment ki")
+  letrehozva    timestamptz NOT NULL DEFAULT now(),
+  frissitve     timestamptz NOT NULL DEFAULT now()
+);
+
+
+-- =====================================================================
 -- Korlátozott felhasználó az alkalmazásnak (a legkisebb szükséges jogosultság elve)
 -- Az alkalmazás NEM a tulajdonos felhasználóval csatlakozik, hanem ezzel.
 -- A 'IDE_EGY_EROS_JELSZO' helyére írj egy hosszú, véletlenszerű jelszót,
@@ -65,6 +95,8 @@ CREATE INDEX IF NOT EXISTS belepesi_probak_ip_idopont_idx ON belepesi_probak (ip
 -- (DELETE nincs: lemondáskor a statuszt állítjuk 'lemondva'-ra, a sor megmarad.)
 -- GRANT SELECT, INSERT, DELETE ON belepesi_probak TO foglalo_app;
 -- (Itt van DELETE, mert az 1 napnál régebbi próbálkozásokat az alkalmazás törli; UPDATE nincs.)
+-- GRANT SELECT, INSERT, UPDATE ON bizonylatok TO foglalo_app;
+-- (DELETE nincs: egy bizonylat nyoma soha nem tűnhet el.)
 
 
 -- =====================================================================

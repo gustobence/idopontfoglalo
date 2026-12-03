@@ -13,7 +13,16 @@ import {
   munkamenetZar,
   bejelentkezve,
 } from "@/lib/auth";
-import { foglalasLemondasa, belepesiProbaRogzitese, vanAdatbazis } from "@/lib/adatbazis";
+import {
+  foglalasLemondasa,
+  belepesiProbaRogzitese,
+  vanAdatbazis,
+  foglalasBizonylathoz,
+  bizonylatLefoglalasa,
+  bizonylatEredmeny,
+} from "@/lib/adatbazis";
+import { bizonylatKiallitas, szamlazasBeallitva } from "@/lib/szamlazas";
+import { marLetezikHiba } from "@/lib/szamlazasXml";
 
 export type BelepesAllapot = { hiba: string | null };
 
@@ -84,5 +93,87 @@ export async function lemondas(id: unknown): Promise<LemondasEredmeny> {
   } catch (hiba) {
     console.error("Lemondás sikertelen:", hiba);
     return { ok: false, uzenet: "Váratlan hiba történt. Kérlek, próbáld újra." };
+  }
+}
+
+// =====================================================================
+// Számla / nyugta kiállítása egy lezajlott foglalásról
+// =====================================================================
+
+export type BizonylatEredmeny = { ok: true; uzenet: string } | { ok: false; uzenet: string };
+
+const MAX_OSSZEG_FT = 1_000_000;
+
+export async function bizonylatKiallitasa(bemenet: unknown): Promise<BizonylatEredmeny> {
+  // 1. Bejelentkezés – mindig ELSŐKÉNT
+  if (!(await bejelentkezve())) {
+    return { ok: false, uzenet: "Lejárt a bejelentkezés. Kérlek, lépj be újra." };
+  }
+
+  // 2. A beérkező adatok ellenőrzése (a böngészőből bármi jöhet)
+  const b = bemenet as Record<string, unknown> | null;
+  const id = b?.id;
+  const osszegFt = b?.osszegFt;
+  const fizmod = b?.fizmod;
+  if (typeof id !== "number" || !Number.isInteger(id) || id <= 0) {
+    return { ok: false, uzenet: "Hibás azonosító." };
+  }
+  if (typeof osszegFt !== "number" || !Number.isInteger(osszegFt) || osszegFt < 1 || osszegFt > MAX_OSSZEG_FT) {
+    return { ok: false, uzenet: "Az összeg 1 és 1 000 000 Ft közötti egész szám lehet." };
+  }
+  if (fizmod !== "keszpenz" && fizmod !== "atutalas") {
+    return { ok: false, uzenet: "Válassz fizetési módot (készpénz vagy átutalás)." };
+  }
+  if (!vanAdatbazis || !szamlazasBeallitva()) {
+    return {
+      ok: false,
+      uzenet:
+        "A számlázás nincs beállítva: kell az adatbázis, a SZAMLAZZ_AGENT_KULCS, " +
+        'és a SZAMLAZZ_UZEM ("teszt" vagy "eles") a .env.local-ban.',
+    };
+  }
+
+  try {
+    // 3. Létező, aktív, már lezajlott foglalás?
+    const foglalas = await foglalasBizonylathoz(id);
+    if (!foglalas) {
+      return { ok: false, uzenet: "Ehhez a foglaláshoz most nem állítható ki bizonylat (lemondva, vagy még nem kezdődött el)." };
+    }
+    const tipus = foglalas.szamlaCim ? "szamla" : "nyugta";
+    const nev = tipus === "szamla" ? "számla" : "nyugta";
+
+    // 4. ELŐBB lefoglaljuk az adatbázisban – ha már van (vagy épp készül) bizonylat, itt megállunk
+    const mehet = await bizonylatLefoglalasa({ foglalasId: id, tipus, fizmod, osszegFt });
+    if (!mehet) {
+      refresh();
+      return { ok: false, uzenet: "Ehhez a foglaláshoz már van bizonylat, vagy épp most készül." };
+    }
+
+    // 5. CSAK EZUTÁN hívjuk a Számlázz.hu-t
+    const e = await bizonylatKiallitas(foglalas, osszegFt, fizmod);
+
+    if (e.ok) {
+      await bizonylatEredmeny(id, { statusz: "kesz", bizonylatszam: e.szam, uzenet: e.figyelmeztetes });
+      refresh();
+      return {
+        ok: true,
+        uzenet: e.figyelmeztetes ?? `A ${nev} elkészült (${e.szam}), és a Számlázz.hu elküldte a vendégnek.`,
+      };
+    }
+
+    // Hiba: a bizonylat 'hiba' állapotba kerül, így később újra lehet próbálni.
+    // Az újrapróbálás azért biztonságos, mert a Számlázz.hu is kiszűri az ismétlést
+    // (ugyanaz a rendelésszám / hívásazonosító) – ez a második védelmi vonal.
+    const uzenet = marLetezikHiba(e.hibakod)
+      ? `A Számlázz.hu szerint ehhez a foglaláshoz már van bizonylat (FOGLALAS-${id}). Nézd meg a Számlázz.hu felületén.`
+      : e.bizonytalan
+        ? `${e.uzenet} Lehet, hogy a ${nev} mégis elkészült – újrapróbálás előtt nézd meg a Számlázz.hu-ban.`
+        : `A Számlázz.hu hibát jelzett${e.hibakod ? ` (${e.hibakod})` : ""}: ${e.uzenet}`;
+    await bizonylatEredmeny(id, { statusz: "hiba", bizonylatszam: null, uzenet });
+    refresh();
+    return { ok: false, uzenet };
+  } catch (hiba) {
+    console.error("Bizonylat kiállítása sikertelen:", hiba);
+    return { ok: false, uzenet: "Váratlan hiba történt. Nézd meg a Számlázz.hu-ban, mielőtt újrapróbálod." };
   }
 }

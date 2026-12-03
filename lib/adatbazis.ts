@@ -51,6 +51,16 @@ export type AdminFoglalas = {
   email: string;
   megjegyzes: string;
   statusz: "aktiv" | "lemondva";
+  elkezdodott: boolean; // a kezdési időpont már elmúlt → bizonylat kiállítható
+  szamlatKer: boolean;
+  bizonylat: AdminBizonylat | null;
+};
+
+export type AdminBizonylat = {
+  tipus: "szamla" | "nyugta";
+  statusz: "folyamatban" | "kesz" | "hiba";
+  bizonylatszam: string | null;
+  uzenet: string | null;
 };
 
 // "kozelgo": a mai naptól előre (legkorábbi elöl)
@@ -62,9 +72,10 @@ export async function adminFoglalasok(nezet: "kozelgo" | "korabbi"): Promise<Adm
   const maKezdete = sql`(date_trunc('day', now() AT TIME ZONE 'Europe/Budapest') AT TIME ZONE 'Europe/Budapest')`;
   const szures =
     nezet === "kozelgo"
-      ? sql`lower(idoszak) >= ${maKezdete}`
-      : sql`lower(idoszak) < ${maKezdete} AND lower(idoszak) >= ${maKezdete} - interval '60 days'`;
-  const rendezes = nezet === "kozelgo" ? sql`ORDER BY lower(idoszak) ASC` : sql`ORDER BY lower(idoszak) DESC`;
+      ? sql`lower(f.idoszak) >= ${maKezdete}`
+      : sql`lower(f.idoszak) < ${maKezdete} AND lower(f.idoszak) >= ${maKezdete} - interval '60 days'`;
+  const rendezes =
+    nezet === "kozelgo" ? sql`ORDER BY lower(f.idoszak) ASC` : sql`ORDER BY lower(f.idoszak) DESC`;
 
   const sorok = await sql<
     {
@@ -79,15 +90,26 @@ export async function adminFoglalasok(nezet: "kozelgo" | "korabbi"): Promise<Adm
       email: string;
       megjegyzes: string;
       statusz: "aktiv" | "lemondva";
+      elkezdodott: boolean;
+      szamlat_ker: boolean;
+      b_tipus: "szamla" | "nyugta" | null;
+      b_statusz: "folyamatban" | "kesz" | "hiba" | null;
+      b_szam: string | null;
+      b_uzenet: string | null;
     }[]
   >`
-    SELECT id,
-           to_char(lower(idoszak) AT TIME ZONE 'Europe/Budapest', 'YYYY-MM-DD') AS datum,
-           to_char(lower(idoszak) AT TIME ZONE 'Europe/Budapest', 'HH24:MI')    AS kezdes,
-           to_char(upper(idoszak) AT TIME ZONE 'Europe/Budapest', 'HH24:MI')    AS vege,
-           szolgaltatas_nev, ar_ft, nev, telefon, email, megjegyzes, statusz
-    FROM foglalasok
-    WHERE szolgaltatas_id <> 'proba' AND ${szures}
+    SELECT f.id,
+           to_char(lower(f.idoszak) AT TIME ZONE 'Europe/Budapest', 'YYYY-MM-DD') AS datum,
+           to_char(lower(f.idoszak) AT TIME ZONE 'Europe/Budapest', 'HH24:MI')    AS kezdes,
+           to_char(upper(f.idoszak) AT TIME ZONE 'Europe/Budapest', 'HH24:MI')    AS vege,
+           f.szolgaltatas_nev, f.ar_ft, f.nev, f.telefon, f.email, f.megjegyzes, f.statusz,
+           lower(f.idoszak) <= now() AS elkezdodott,
+           f.szamlat_ker,
+           b.tipus AS b_tipus, b.statusz AS b_statusz, b.bizonylatszam AS b_szam, b.uzenet AS b_uzenet
+    FROM foglalasok f
+    -- LEFT JOIN: a bizonylat adatait is hozzáolvassuk. Ha még nincs bizonylat, ezek a mezők NULL-ok.
+    LEFT JOIN bizonylatok b ON b.foglalas_id = f.id
+    WHERE f.szolgaltatas_id <> 'proba' AND ${szures}
     ${rendezes}
     LIMIT 500
   `;
@@ -104,6 +126,12 @@ export async function adminFoglalasok(nezet: "kozelgo" | "korabbi"): Promise<Adm
     email: s.email,
     megjegyzes: s.megjegyzes,
     statusz: s.statusz,
+    elkezdodott: s.elkezdodott,
+    szamlatKer: s.szamlat_ker,
+    bizonylat:
+      s.b_tipus && s.b_statusz
+        ? { tipus: s.b_tipus, statusz: s.b_statusz, bizonylatszam: s.b_szam, uzenet: s.b_uzenet }
+        : null,
   }));
 }
 
@@ -138,6 +166,8 @@ export async function foglalasLemondasa(id: number): Promise<boolean> {
   const sorok = await sql`
     UPDATE foglalasok SET statusz = 'lemondva'
     WHERE id = ${id} AND statusz = 'aktiv'
+      -- amiről már van (vagy épp készül) számla/nyugta, azt nem lehet lemondani
+      AND NOT EXISTS (SELECT 1 FROM bizonylatok b WHERE b.foglalas_id = ${id} AND b.statusz <> 'hiba')
     RETURNING id
   `;
   return sorok.length === 1;
@@ -154,7 +184,11 @@ export type UjFoglalas = {
   telefon: string;
   email: string;
   megjegyzes: string;
+  // "Számlát kérek": ha null, a vendég nem kért számlát (és a címét sem tároljuk)
+  szamlaCim: SzamlaCim | null;
 };
+
+export type SzamlaCim = { irsz: string; telepules: string; cim: string };
 
 // Új foglalás mentése. Visszatérési érték:
 //  - { eredmeny: "ok", id }  → elmentve
@@ -170,7 +204,8 @@ export async function foglalasMentese(
     // A dátum + idő budapesti helyi időként értendő (AT TIME ZONE 'Europe/Budapest').
     const [sor] = await sql<{ id: number }[]>`
       INSERT INTO foglalasok
-        (szolgaltatas_id, szolgaltatas_nev, ar_ft, idoszak, nev, telefon, email, megjegyzes)
+        (szolgaltatas_id, szolgaltatas_nev, ar_ft, idoszak, nev, telefon, email, megjegyzes,
+         szamlat_ker, szamla_irsz, szamla_telepules, szamla_cim)
       VALUES (
         ${f.szolgaltatasId}, ${f.szolgaltatasNev}, ${f.arFt}::int,
         tstzrange(
@@ -179,7 +214,9 @@ export async function foglalasMentese(
             AT TIME ZONE 'Europe/Budapest',
           '[)'
         ),
-        ${f.nev}, ${f.telefon}, ${f.email}, ${f.megjegyzes}
+        ${f.nev}, ${f.telefon}, ${f.email}, ${f.megjegyzes},
+        ${f.szamlaCim !== null}, ${f.szamlaCim?.irsz ?? null}, ${f.szamlaCim?.telepules ?? null},
+        ${f.szamlaCim?.cim ?? null}
       )
       RETURNING id
     `;
@@ -191,4 +228,93 @@ export async function foglalasMentese(
     }
     throw hiba; // minden más hiba valódi probléma – ne nyeljük le
   }
+}
+
+// =====================================================================
+// Számlázás: bizonylatok (számla / nyugta)
+// =====================================================================
+
+export type BizonylathozFoglalas = {
+  id: number;
+  datum: string; // a szolgáltatás napja (= a teljesítés dátuma)
+  szolgaltatasNev: string;
+  nev: string;
+  email: string;
+  szamlaCim: SzamlaCim | null;
+};
+
+// Egy foglalás adatai a bizonylathoz – csak ha AKTÍV és már ELKEZDŐDÖTT (lezajlott a szolgáltatás).
+export async function foglalasBizonylathoz(id: number): Promise<BizonylathozFoglalas | null> {
+  if (!sql) throw new Error("Nincs adatbázis beállítva");
+  const [s] = await sql<
+    {
+      id: string;
+      datum: string;
+      szolgaltatas_nev: string;
+      nev: string;
+      email: string;
+      szamlat_ker: boolean;
+      szamla_irsz: string | null;
+      szamla_telepules: string | null;
+      szamla_cim: string | null;
+    }[]
+  >`
+    SELECT id,
+           to_char(lower(idoszak) AT TIME ZONE 'Europe/Budapest', 'YYYY-MM-DD') AS datum,
+           szolgaltatas_nev, nev, email, szamlat_ker, szamla_irsz, szamla_telepules, szamla_cim
+    FROM foglalasok
+    WHERE id = ${id} AND statusz = 'aktiv' AND szolgaltatas_id <> 'proba' AND lower(idoszak) <= now()
+  `;
+  if (!s) return null;
+  return {
+    id: Number(s.id),
+    datum: s.datum,
+    szolgaltatasNev: s.szolgaltatas_nev,
+    nev: s.nev,
+    email: s.email,
+    szamlaCim:
+      s.szamlat_ker && s.szamla_irsz && s.szamla_telepules && s.szamla_cim
+        ? { irsz: s.szamla_irsz, telepules: s.szamla_telepules, cim: s.szamla_cim }
+        : null,
+  };
+}
+
+// ⭐ A DUPLA BIZONYLAT TILTÁSA ⭐
+// A bizonylatot "lefoglaljuk" az adatbázisban, MIELŐTT a Számlázz.hu-t hívnánk. Ez egyetlen
+// SQL-utasítás, ezért két egyszerre érkező kattintásból is csak az egyik nyerhet (foglalas_id UNIQUE):
+//  - ha még nincs bizonylat: beszúrjuk 'folyamatban' állapotban → mehet a hívás;
+//  - ha van, de az előző próba HIBÁVAL zárult (vagy 5 perce beragadt): újra lefoglalhatjuk;
+//  - minden más esetben (kész, vagy épp folyamatban) nem kapunk vissza sort → NEM hívunk.
+// Visszatérési érték: true, ha mi kaptuk meg a jogot a kiállításra.
+export async function bizonylatLefoglalasa(b: {
+  foglalasId: number;
+  tipus: "szamla" | "nyugta";
+  fizmod: "keszpenz" | "atutalas";
+  osszegFt: number;
+}): Promise<boolean> {
+  if (!sql) throw new Error("Nincs adatbázis beállítva");
+  const sorok = await sql`
+    INSERT INTO bizonylatok (foglalas_id, tipus, fizmod, osszeg_ft)
+    VALUES (${b.foglalasId}, ${b.tipus}, ${b.fizmod}, ${b.osszegFt}::int)
+    ON CONFLICT (foglalas_id) DO UPDATE
+      SET tipus = EXCLUDED.tipus, fizmod = EXCLUDED.fizmod, osszeg_ft = EXCLUDED.osszeg_ft,
+          statusz = 'folyamatban', uzenet = NULL, frissitve = now()
+      WHERE bizonylatok.statusz = 'hiba'
+         OR (bizonylatok.statusz = 'folyamatban' AND bizonylatok.frissitve < now() - interval '5 minutes')
+    RETURNING id
+  `;
+  return sorok.length === 1;
+}
+
+// A Számlázz.hu válasza után elmentjük az eredményt
+export async function bizonylatEredmeny(
+  foglalasId: number,
+  e: { statusz: "kesz" | "hiba"; bizonylatszam: string | null; uzenet: string | null }
+): Promise<void> {
+  if (!sql) throw new Error("Nincs adatbázis beállítva");
+  await sql`
+    UPDATE bizonylatok
+    SET statusz = ${e.statusz}, bizonylatszam = ${e.bizonylatszam}, uzenet = ${e.uzenet}, frissitve = now()
+    WHERE foglalas_id = ${foglalasId}
+  `;
 }

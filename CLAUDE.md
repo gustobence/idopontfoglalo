@@ -33,6 +33,10 @@ A szalon adatai még **tesztadatok** (`lib/salon.ts`), a valódiak később ker�
   (`ADMIN_JELSZO_HASH`) és a sütialáíró kulcs (`MUNKAMENET_TITOK`) van – beállítás: `npm run admin:jelszo`.
   Minden admin Server Action elején újra ellenőrizni kell a bejelentkezést. A sütit mindig elsőként olvasd
   (különben a build statikusra "süti" az oldalt).
+- Számlázás (`feature/szamlazas`): Számlázz.hu Agent API (`lib/szamlazas.ts`, XML: `lib/szamlazasXml.ts`).
+  KATA/AAM, készpénz vagy átutalás; "Számlát kérek" → számla, különben nyugta. Egy foglaláshoz egy bizonylat:
+  `bizonylatok.foglalas_id UNIQUE` + a Számlázz.hu rendelésszám-/hívásazonosító-ismétlés tiltása.
+  Meglévő adatbázison: `db/migracio-02-szamlazas.sql`. Kulcs: `SZAMLAZZ_AGENT_KULCS` a .env.local-ban.
 - Hátra van: időszakok letiltása, e-mail-értesítés, adatkezelési tájékoztató, élesítés.
 
 ## Parancsok
