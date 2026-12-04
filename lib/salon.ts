@@ -1,6 +1,5 @@
-// A szalon adatai. Az árak egy valódi szalon árlistáján alapulnak.
-// ⚠️ Az IDŐTARTAMOK (idotartamPerc, pluszPerc, percPerDb) még BECSÜLT tesztértékek – a szalonnal pontosítani kell!
-// A nyitvatartás is tesztadat. A cím és a telefonszám a .env.local-ban állítható (NEXT_PUBLIC_SZALON_CIM / _TELEFON).
+// A szalon adatai: a szolgáltatások, árak, időtartamok és a nyitvatartás a szalonnal egyeztetett, végleges értékek.
+// A név, a cím és a telefonszám a .env.local-ban van (NEXT_PUBLIC_SZALON_...), mert nem kerülhet a Gitbe.
 
 // --- Típusok ---
 // A "type" leírja, milyen mezői vannak egy adatnak.

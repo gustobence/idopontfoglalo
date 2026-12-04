@@ -21,7 +21,8 @@ Admin (jelszóval védve): foglalások napi listája, lemondás, időszakok leti
 
 Szándékosan kimarad az első verzióból: online fizetés, SMS, több munkatárs.
 
-A szalon adatai még **tesztadatok** (`lib/salon.ts`), a valódiak később kerülnek be.
+A szolgáltatások, árak, időtartamok és a nyitvatartás (H–P 9–18, az utolsó kezdés 18:00) a `lib/salon.ts`-ben
+**végleges** adatok. A név, cím, telefonszám a `.env.local`-ban van.
 
 ## Jelenlegi állapot
 
@@ -65,8 +66,8 @@ A szalon adatai még **tesztadatok** (`lib/salon.ts`), a valódiak később ker�
     (addig se újrakiállítás, se kézi nyugta); azonosító előtag: `SZAMLAZZ_AZONOSITO_ELOTAG`;
   - IP-cím: `lib/ip.ts` (`IP_FEJLEC`, Vercelen automatikus); a szalon címe/telefonja: `NEXT_PUBLIC_SZALON_CIM/_TELEFON`;
   - admin: kivételes időpont (utólag / nyitvatartáson kívül), lemondáskor a vendég e-mailt kap, figyelmeztetés hiányzó beállításra.
-- Hátra van (a fejlesztő / a szalon dönt): valódi adatok, tárhely (Vercel Hobby nem kereskedelmi), saját domaines feladó,
-  időzítő beállítása, jogi átnézés (ÁSZF, impresszum). Nyitvatartás és szolgáltatások szerkesztése az adminban még nincs.
+- Hátra van: tárhely (Netlify; a Vercel Hobby nem kereskedelmi), saját domain (megvan a név, a `.env.local`-ban
+  az `OLDAL_URL`), domaines feladó a Brevóban, időzítő beállítása, jogi átnézés (ÁSZF, impresszum). Nyitvatartás és szolgáltatások szerkesztése az adminban még nincs.
 
 ## Parancsok
 
