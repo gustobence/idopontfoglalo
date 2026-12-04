@@ -96,6 +96,7 @@ export async function adminFoglalasFelvetele(bemenet: unknown): Promise<AdminFog
       idotartamPerc: osszes.idotartamPerc,
       ...f,
       lemondoKodHash: lemondoKod.hash,
+      szamlaCim: null, // az adminban felvitt foglaláshoz nyugta készül
     });
     if (mentes.eredmeny === "utkozes") {
       return { ok: false, uzenet: "Erre az időre közben valaki foglalt. Válassz egy másikat." };

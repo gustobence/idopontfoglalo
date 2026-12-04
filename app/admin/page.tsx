@@ -11,6 +11,8 @@ import { vanAdatbazis, adminFoglalasok, regiFoglalasokAnonimizalasa, type AdminF
 import { FOGLALAS_MEGORZES_NAP } from "@/lib/adatkezeles";
 import { kilepes } from "./actions";
 import LemondasGomb from "@/components/admin/LemondasGomb";
+import BizonylatPanel from "@/components/admin/BizonylatPanel";
+import { szamlazasUzem, type SzamlazasUzem } from "@/lib/szamlazas";
 
 export const metadata: Metadata = {
   title: `Admin – ${szalon.nev}`,
@@ -37,6 +39,8 @@ async function AdminTartalom({ searchParams }: Props) {
   const nezet = nezetParam === "korabbi" ? "korabbi" : "kozelgo";
   const ma = budapestiMost().datum;
   const holnap = napHozzaad(ma, 1);
+  // Melyik Számlázz.hu-fiókkal dolgozunk? (teszt / éles) – a fejlécben és a kiállításnál is látszik
+  const uzem = szamlazasUzem();
 
   // 2. Adattakarékosság: a megőrzési időn túli foglalások személyes adatainak törlése.
   //    Minden admin-megnyitáskor lefut (gyors, és ha nincs mit törölni, nem csinál semmit).
@@ -69,6 +73,7 @@ async function AdminTartalom({ searchParams }: Props) {
             <p className="text-xs font-medium uppercase tracking-widest text-rose-600">Admin</p>
             <p className="font-semibold text-stone-900">{szalon.nev}</p>
           </div>
+          <UzemCimke uzem={uzem} />
           <form action={kilepes}>
             <button className="rounded-full border border-stone-300 px-4 py-2 text-sm text-stone-700 hover:border-stone-400">
               Kilépés
@@ -128,7 +133,7 @@ async function AdminTartalom({ searchParams }: Props) {
                 </h2>
                 <ul className="mt-3 space-y-3">
                   {napiFoglalasok.map((f) => (
-                    <FoglalasKartya key={f.id} f={f} lemondhato={nezet === "kozelgo"} />
+                    <FoglalasKartya key={f.id} f={f} lemondhato={nezet === "kozelgo"} uzem={uzem} />
                   ))}
                 </ul>
               </section>
@@ -146,7 +151,7 @@ async function AdminTartalom({ searchParams }: Props) {
   );
 }
 
-function FoglalasKartya({ f, lemondhato }: { f: AdminFoglalas; lemondhato: boolean }) {
+function FoglalasKartya({ f, lemondhato, uzem }: { f: AdminFoglalas; lemondhato: boolean; uzem: SzamlazasUzem }) {
   const lemondva = f.statusz === "lemondva";
   return (
     <li
@@ -159,14 +164,21 @@ function FoglalasKartya({ f, lemondhato }: { f: AdminFoglalas; lemondhato: boole
           <p className={`text-lg font-semibold text-stone-900 ${lemondva ? "line-through" : ""}`}>
             {f.kezdes}–{f.vege} · {f.szolgaltatasNev}
           </p>
-          <p className="text-sm text-stone-500">{formazAr(f.arFt)}</p>
+          <p className="text-sm text-stone-500">
+            {formazAr(f.arFt)}
+            {f.szamlatKer && <span className="ml-2 text-rose-600">· számlát kér</span>}
+          </p>
         </div>
         {lemondva ? (
           <span className="rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-500">
             Lemondva
           </span>
         ) : (
-          lemondhato && <LemondasGomb id={f.id} leiras={`${f.kezdes} – ${f.nev}`} />
+          // Amiről már van (vagy épp készül) bizonylat, azt nem lehet lemondani
+          lemondhato &&
+          (!f.bizonylat || f.bizonylat.statusz === "hiba") && (
+            <LemondasGomb id={f.id} leiras={`${f.kezdes} – ${f.nev}`} />
+          )
         )}
       </div>
 
@@ -187,6 +199,18 @@ function FoglalasKartya({ f, lemondhato }: { f: AdminFoglalas; lemondhato: boole
       {f.megjegyzes && (
         <p className="mt-3 rounded-xl bg-stone-50 px-3 py-2 text-sm text-stone-600">„{f.megjegyzes}”</p>
       )}
+      {/* Számla / nyugta: csak aktív, már elkezdődött (lezajlott) foglalásnál */}
+      {!lemondva && f.elkezdodott && (
+        <BizonylatPanel
+          id={f.id}
+          alapOsszegFt={f.arFt}
+          szamlatKer={f.szamlatKer}
+          bizonylat={f.bizonylat}
+          eles={uzem === "eles"}
+          szamlazzBe={uzem === "teszt" || uzem === "eles"}
+          vanEmail={f.email.trim() !== ""}
+        />
+      )}
     </li>
   );
 }
@@ -201,6 +225,38 @@ function NezetLink({ aktiv, href, cim }: { aktiv: boolean; href: string; cim: st
     >
       {cim}
     </Link>
+  );
+}
+
+// A fejléc jelzése: egy pillantásra látszik, hogy a számla gomb valódi számlát készít-e
+function UzemCimke({ uzem }: { uzem: SzamlazasUzem }) {
+  const megjelenes: Record<SzamlazasUzem, { szoveg: string; stilus: string; magyarazat: string }> = {
+    nincs: {
+      szoveg: "Számlázás kikapcsolva",
+      stilus: "bg-stone-100 text-stone-600 ring-stone-200",
+      magyarazat: "Nincs SZAMLAZZ_AGENT_KULCS – bizonylat nem készülhet.",
+    },
+    teszt: {
+      szoveg: "TESZT számlázás",
+      stilus: "bg-amber-100 text-amber-900 ring-amber-300",
+      magyarazat: "Számlázz.hu tesztfiók: a bizonylatok nem valódiak, nem mennek a NAV-hoz.",
+    },
+    eles: {
+      szoveg: "ÉLES számlázás",
+      stilus: "bg-red-600 text-white ring-red-700",
+      magyarazat: "Éles Számlázz.hu-fiók: minden kiállított bizonylat VALÓDI, a NAV-hoz kerül.",
+    },
+    ismeretlen: {
+      szoveg: "Számlázás: mód nincs megadva",
+      stilus: "bg-red-50 text-red-800 ring-red-300",
+      magyarazat: 'Állítsd be a SZAMLAZZ_UZEM értékét ("teszt" vagy "eles"). Addig nem lehet kiállítani.',
+    },
+  };
+  const m = megjelenes[uzem];
+  return (
+    <span title={m.magyarazat} className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 ${m.stilus}`}>
+      {m.szoveg}
+    </span>
   );
 }
 

@@ -45,11 +45,17 @@ A szalon adatai még **tesztadatok** (`lib/salon.ts`), a valódiak később ker�
   A link alapja az `OLDAL_URL` (nem a kérés fejléce). A szalon e-mailt kap a lemondásról.
 - Admin foglalásfelvitel (telefon/Messenger): `/admin/uj-foglalas`, külön action (`app/admin/uj-foglalas/actions.ts`),
   nincs "2 órával előre" szabály, az e-mail nem kötelező (`''`, `db/migracio-05-email-nem-kotelezo.sql`); ha van e-mail,
-  a vendég visszaigazolást kap lemondó linkkel. Számlázás beolvasztásakor: e-mail nélküli foglalásra is működjön.
+  a vendég visszaigazolást kap lemondó linkkel. Ilyen foglaláshoz nyugta állítható ki (e-mail nélkül nem küldi).
 - Adatkezelési tájékoztató: `/adatkezeles`, adatok: `lib/adatkezeles.ts`, az adatkezelő `ADATKEZELO_*` a `.env.local`-ban.
 - Automatikus törlés (`feature/adat-torles`): admin-megnyitáskor a foglalt időpont után `FOGLALAS_MEGORZES_NAP` (365)
   nappal a név/telefon "(törölve)", az e-mail/megjegyzés üres lesz (`regiFoglalasokAnonimizalasa`). A sor megmarad.
-  Számlázás beolvasztásakor: a számlázási cím oszlopait (szamla_irsz/telepules/cim) is törölni kell-e – dönteni.
+  A számlázási cím is törlődik (a számla a Számlázz.hu-nál 8 évig megmarad).
+- Számlázás (`feature/szamlazas`): Számlázz.hu Agent API (`lib/szamlazas.ts`, XML: `lib/szamlazasXml.ts`).
+  KATA/AAM, készpénz vagy átutalás; "Számlát kérek" → számla, különben nyugta. Egy foglaláshoz egy bizonylat:
+  `bizonylatok.foglalas_id UNIQUE` + a Számlázz.hu rendelésszám-/hívásazonosító-ismétlés tiltása.
+  Meglévő adatbázison: `db/migracio-02-szamlazas.sql`. Kulcs: `SZAMLAZZ_AGENT_KULCS` a .env.local-ban.
+  Nyugta e-mailben csak ha van e-mail-cím. Kézi (papír) nyugta rögzíthető (`tipus = 'kezi_nyugta'`,
+  Számlázz.hu nélkül, `db/migracio-06-kezi-nyugta.sql`) – ez is "a bizonylat", második nem állítható ki.
 - Hátra van: élesítés (saját domaines feladó + Brevo domain-hitelesítés).
 
 ## Parancsok

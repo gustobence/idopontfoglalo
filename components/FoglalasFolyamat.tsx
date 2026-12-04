@@ -43,6 +43,10 @@ const uresAdatok: FoglalasiAdatok = {
   email: "",
   megjegyzes: "",
   hozzajarulas: false,
+  szamlatKer: false,
+  szamlaIrsz: "",
+  szamlaTelepules: "",
+  szamlaCim: "",
 };
 
 export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }: Props) {
@@ -436,6 +440,60 @@ export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }
                   className={mezoStilus(hibak.megjegyzes)}
                 />
               </Mezo>
+
+              {/* Számlát kérek – a címmezők csak bejelölés után jelennek meg (adattakarékosság) */}
+              <div className="rounded-xl bg-white p-4 ring-1 ring-stone-200">
+                <label className="flex items-start gap-3 text-sm text-stone-700">
+                  <input
+                    type="checkbox"
+                    checked={adatok.szamlatKer}
+                    onChange={(e) => mezoValtozas("szamlatKer", e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-rose-600"
+                  />
+                  <span>
+                    Számlát kérek{" "}
+                    <span className="text-stone-400">(ha nem jelölöd be, nyugtát kapsz e-mailben)</span>
+                  </span>
+                </label>
+                {adatok.szamlatKer && (
+                  <div className="mt-4 grid gap-4 sm:grid-cols-[8rem_1fr]">
+                    <Mezo cimke="Irányítószám" hiba={hibak.szamlaIrsz}>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="postal-code"
+                        maxLength={4}
+                        value={adatok.szamlaIrsz}
+                        onChange={(e) => mezoValtozas("szamlaIrsz", e.target.value)}
+                        className={mezoStilus(hibak.szamlaIrsz)}
+                      />
+                    </Mezo>
+                    <Mezo cimke="Település" hiba={hibak.szamlaTelepules}>
+                      <input
+                        type="text"
+                        autoComplete="address-level2"
+                        value={adatok.szamlaTelepules}
+                        onChange={(e) => mezoValtozas("szamlaTelepules", e.target.value)}
+                        className={mezoStilus(hibak.szamlaTelepules)}
+                      />
+                    </Mezo>
+                    <div className="sm:col-span-2">
+                      <Mezo cimke="Utca, házszám" hiba={hibak.szamlaCim}>
+                        <input
+                          type="text"
+                          autoComplete="street-address"
+                          value={adatok.szamlaCim}
+                          onChange={(e) => mezoValtozas("szamlaCim", e.target.value)}
+                          className={mezoStilus(hibak.szamlaCim)}
+                        />
+                      </Mezo>
+                    </div>
+                    <p className="text-xs text-stone-500 sm:col-span-2">
+                      A számla a fenti névre és címre szól, és e-mailben küldjük el.
+                    </p>
+                  </div>
+                )}
+              </div>
 
               <div className="rounded-xl bg-white p-4 ring-1 ring-stone-200">
                 <label className="flex items-start gap-3 text-sm text-stone-700">

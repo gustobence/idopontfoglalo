@@ -42,7 +42,11 @@ export async function foglalasLetrehozasa(bemenet: unknown): Promise<FoglalasEre
     typeof a.telefon !== "string" ||
     typeof a.email !== "string" ||
     typeof a.megjegyzes !== "string" ||
-    typeof a.hozzajarulas !== "boolean"
+    typeof a.hozzajarulas !== "boolean" ||
+    typeof a.szamlatKer !== "boolean" ||
+    typeof a.szamlaIrsz !== "string" ||
+    typeof a.szamlaTelepules !== "string" ||
+    typeof a.szamlaCim !== "string"
   ) {
     return { ok: false, kod: "hiba", uzenet: "Hibás kérés. Kérlek, töltsd újra az oldalt." };
   }
@@ -52,6 +56,10 @@ export async function foglalasLetrehozasa(bemenet: unknown): Promise<FoglalasEre
     email: a.email,
     megjegyzes: a.megjegyzes,
     hozzajarulas: a.hozzajarulas,
+    szamlatKer: a.szamlatKer,
+    szamlaIrsz: a.szamlaIrsz,
+    szamlaTelepules: a.szamlaTelepules,
+    szamlaCim: a.szamlaCim,
   };
 
   // 2. Létező szolgáltatás? (Az árat és az időtartamot a SZERVER adja, nem a böngésző!)
@@ -123,6 +131,14 @@ export async function foglalasLetrehozasa(bemenet: unknown): Promise<FoglalasEre
       email: adatok.email.trim(),
       megjegyzes: adatok.megjegyzes.trim(),
       lemondoKodHash: lemondoKod.hash,
+      // A címet csak akkor mentjük el, ha a vendég számlát kért (adattakarékosság)
+      szamlaCim: adatok.szamlatKer
+        ? {
+            irsz: adatok.szamlaIrsz.trim(),
+            telepules: adatok.szamlaTelepules.trim(),
+            cim: adatok.szamlaCim.trim(),
+          }
+        : null,
     });
 
     if (mentes.eredmeny === "utkozes") {

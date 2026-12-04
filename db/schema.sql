@@ -61,8 +61,7 @@ CREATE INDEX IF NOT EXISTS belepesi_probak_ip_idopont_idx ON belepesi_probak (ip
 -- Ezekre az időkre a vendég nem foglalhat. Egy sor egy folyamatos időszak:
 -- pl. "2026-12-24 00:00 – 2026-12-27 00:00" (egész napok) vagy "2026-12-10 14:00 – 16:00".
 -- Az "ok" csak az adminnak látszik, a vendégnek soha.
--- =====================================================================
-CREATE TABLE IF NOT EXISTS letiltasok (
+-- ==============================================================CREATE TABLE IF NOT EXISTS letiltasok (
   id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   idoszak    tstzrange NOT NULL CHECK (NOT isempty(idoszak)),
   ok         text NOT NULL DEFAULT '' CHECK (char_length(ok) <= 100),
@@ -70,6 +69,36 @@ CREATE TABLE IF NOT EXISTS letiltasok (
 );
 
 CREATE INDEX IF NOT EXISTS letiltasok_idoszak_idx ON letiltasok USING gist (idoszak);
+
+=======
+-- Számlázás (2. bővítés). Meglévő adatbázisnál ugyanez: db/migracio-02-szamlazas.sql
+-- =====================================================================
+
+-- "Számlát kérek": a számlához a vendég címe is kell. Csak akkor kérjük, ha számlát kér
+-- (adattakarékosság) – különben a három címmező üres (NULL) marad.
+ALTER TABLE foglalasok ADD COLUMN IF NOT EXISTS szamlat_ker boolean NOT NULL DEFAULT false;
+ALTER TABLE foglalasok ADD COLUMN IF NOT EXISTS szamla_irsz text CHECK (szamla_irsz ~ '^[0-9]{4}$');
+ALTER TABLE foglalasok ADD COLUMN IF NOT EXISTS szamla_telepules text CHECK (char_length(szamla_telepules) BETWEEN 2 AND 60);
+ALTER TABLE foglalasok ADD COLUMN IF NOT EXISTS szamla_cim text CHECK (char_length(szamla_cim) BETWEEN 3 AND 150);
+
+-- A kiállított számlák és nyugták. Egy foglaláshoz LEGFELJEBB EGY bizonylat tartozhat:
+-- ezt a foglalas_id UNIQUE megkötése garantálja – akkor is, ha valaki kétszer kattint,
+-- vagy két böngészőfülről egyszerre próbálja.
+CREATE TABLE IF NOT EXISTS bizonylatok (
+  id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  foglalas_id   bigint NOT NULL UNIQUE REFERENCES foglalasok (id),
+  -- 'kezi_nyugta' = a szalon papír nyugtát adott (nyugtatömbből), a Számlázz.hu-hoz nem ment kérés
+  tipus         text    NOT NULL CHECK (tipus IN ('szamla', 'nyugta', 'kezi_nyugta')),
+  fizmod        text    NOT NULL CHECK (fizmod IN ('keszpenz', 'atutalas')),
+  osszeg_ft     integer NOT NULL CHECK (osszeg_ft > 0),
+
+  -- 'folyamatban': épp hívjuk a Számlázz.hu-t   'kesz': elkészült   'hiba': nem sikerült
+  statusz       text NOT NULL DEFAULT 'folyamatban' CHECK (statusz IN ('folyamatban', 'kesz', 'hiba')),
+  bizonylatszam text,          -- a Számlázz.hu adja, pl. "E-ABC-2026-12"
+  uzenet        text,          -- hibaüzenet, vagy figyelmeztetés (pl. "a nyugta e-mailje nem ment ki")
+  letrehozva    timestamptz NOT NULL DEFAULT now(),
+  frissitve     timestamptz NOT NULL DEFAULT now()
+);
 
 
 -- =====================================================================
@@ -87,6 +116,8 @@ CREATE INDEX IF NOT EXISTS letiltasok_idoszak_idx ON letiltasok USING gist (idos
 -- (Itt van DELETE, mert az 1 napnál régebbi próbálkozásokat az alkalmazás törli; UPDATE nincs.)
 -- GRANT SELECT, INSERT, DELETE ON letiltasok TO foglalo_app;
 -- (Egy letiltást az admin törölhet – ez nem könyvelési adat, nem kell megőrizni.)
+-- GRANT SELECT, INSERT, UPDATE ON bizonylatok TO foglalo_app;
+-- (DELETE nincs: egy bizonylat nyoma soha nem tűnhet el.)
 
 
 -- =====================================================================

@@ -19,6 +19,10 @@ const jo: FoglalasiAdatok = {
   email: "teszt.vendeg@example.com",
   megjegyzes: "",
   hozzajarulas: true,
+  szamlatKer: false,
+  szamlaIrsz: "",
+  szamlaTelepules: "",
+  szamlaCim: "",
 };
 
 test("hibátlan adatoknál nincs hiba", () => {
@@ -50,4 +54,21 @@ test("túl hosszú megjegyzés hibás", () => {
 
 test("hozzájárulás nélkül nem lehet foglalni", () => {
   assert.ok(ellenorizAdatok({ ...jo, hozzajarulas: false }).hozzajarulas);
+});
+
+test("számla nélkül a cím nem kell", () => {
+  assert.deepEqual(ellenorizAdatok({ ...jo, szamlatKer: false }), {});
+});
+
+test("ha számlát kér, a cím kötelező", () => {
+  const hibak = ellenorizAdatok({ ...jo, szamlatKer: true });
+  assert.ok(hibak.szamlaIrsz);
+  assert.ok(hibak.szamlaTelepules);
+  assert.ok(hibak.szamlaCim);
+});
+
+test("számlát kér, helyes címmel nincs hiba", () => {
+  const cimmel = { ...jo, szamlatKer: true, szamlaIrsz: "1111", szamlaTelepules: "Budapest", szamlaCim: "Teszt utca 1." };
+  assert.deepEqual(ellenorizAdatok(cimmel), {});
+  assert.ok(ellenorizAdatok({ ...cimmel, szamlaIrsz: "111" }).szamlaIrsz);
 });
