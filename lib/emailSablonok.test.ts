@@ -56,3 +56,23 @@ test("a tárgy mindig egysoros", () => {
   const l = szalonErtesites({ ...foglalas, nev: "Teszt\nElek" });
   assert.doesNotMatch(l.targy, /\n/);
 });
+
+test("vendég levél: helyes címsor, telefon, útvonal, adatkezelési link", async () => {
+  const { vendegVisszaigazolas: v } = await import("./emailSablonok.ts");
+  const l = v(foglalas, szalon, null, 24, "https://pelda.hu/adatkezeles");
+  assert.match(l.html, /Rögzítettük a foglalásodat/);
+  assert.match(l.szoveg, /Telefon: /);
+  assert.match(l.szoveg, /google\.com\/maps/);
+  assert.match(l.szoveg, /https:\/\/pelda\.hu\/adatkezeles/);
+  assert.doesNotMatch(v(foglalas, szalon).szoveg, /adatkezeles/);
+});
+
+test("lemondás a szalon részéről, vendég-visszaigazolás, emlékeztető", async () => {
+  const { vendegSzalonLemondta, vendegLemondasVisszaigazolas, vendegEmlekezteto } = await import("./emailSablonok.ts");
+  const f = { datum: "2026-12-10", kezdes: "14:00", vege: "15:30", szolgaltatasNev: "Géllakk", nev: "Teszt <Elek>", telefon: "+36301111111" };
+  for (const l of [vendegSzalonLemondta(f, szalon), vendegLemondasVisszaigazolas(f, szalon), vendegEmlekezteto(f, szalon)]) {
+    assert.match(l.szoveg, /14:00–15:30/);
+    assert.doesNotMatch(l.html, /<Elek>/); // a név hatástalanítva
+    assert.doesNotMatch(l.targy, /\n/);
+  }
+});

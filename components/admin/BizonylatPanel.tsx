@@ -6,7 +6,7 @@
 // A gomb itt csak kényelmi védelem (amíg fut, nem lehet újra megnyomni) – a valódi védelem a szerveren van.
 
 import { useState, useTransition } from "react";
-import { bizonylatKiallitasa, keziNyugtaRogzitesAction } from "@/app/admin/actions";
+import { bizonylatKiallitasa, keziNyugtaRogzitesAction, bizonytalanLezarasAction } from "@/app/admin/actions";
 import type { AdminBizonylat } from "@/lib/adatbazis";
 
 type Props = {
@@ -51,10 +51,15 @@ export default function BizonylatPanel({ id, alapOsszegFt, szamlatKer, bizonylat
       </div>
     );
   }
+  // Bizonytalan (vagy 5 perce beragadt): NEM tudjuk, elkészült-e a Számlázz.hu-ban.
+  // Az admin megnézi, és itt lezárja – addig se újrakiállítás, se kézi nyugta nem indítható.
+  if (bizonylat?.statusz === "bizonytalan" || (bizonylat?.statusz === "folyamatban" && bizonylat.beragadt)) {
+    return <BizonytalanPanel id={id} uzenet={bizonylat.uzenet} />;
+  }
   if (bizonylat?.statusz === "folyamatban") {
     return (
       <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 ring-1 ring-amber-100">
-        A bizonylat kiállítása folyamatban… (Ha percek óta így áll, nézd meg a Számlázz.hu-ban.)
+        A bizonylat kiállítása folyamatban… Frissítsd az oldalt egy perc múlva.
       </p>
     );
   }
@@ -133,7 +138,7 @@ Utána ehhez a foglaláshoz már nem lehet más bizonylatot kiállítani.`
         <button
           type="button"
           onClick={() => setNyitva(true)}
-          className="rounded-full bg-stone-900 px-4 py-1.5 text-sm font-medium text-white hover:bg-stone-700"
+          className="rounded-full bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700"
         >
           Fizetve – {tipus} {kezi ? "rögzítése" : "kiállítása"}
         </button>
@@ -192,7 +197,7 @@ Utána ehhez a foglaláshoz már nem lehet más bizonylatot kiállítani.`
                 value={sorszam}
                 maxLength={50}
                 onChange={(e) => setSorszam(e.target.value)}
-                className="mt-1 w-48 rounded-lg border border-stone-300 bg-white px-3 py-1.5"
+                className="mt-1 w-48 rounded-lg border border-stone-300 bg-white px-3 py-2 text-base sm:text-sm"
               />
             </label>
           )}
@@ -206,7 +211,7 @@ Utána ehhez a foglaláshoz már nem lehet más bizonylatot kiállítani.`
               step={1}
               value={osszeg}
               onChange={(e) => setOsszeg(e.target.value)}
-              className="mt-1 w-40 rounded-lg border border-stone-300 bg-white px-3 py-1.5"
+              className="mt-1 w-40 rounded-lg border border-stone-300 bg-white px-3 py-2 text-base sm:text-sm"
             />
             {!osszegJo && <span className="mt-1 block text-rose-600">1 és 1 000 000 közötti egész szám.</span>}
           </label>
@@ -239,7 +244,7 @@ Utána ehhez a foglaláshoz már nem lehet más bizonylatot kiállítani.`
               type="button"
               onClick={kiallitas}
               disabled={folyamatban || !fizmod || !osszegJo || nemLehet}
-              className="rounded-full bg-rose-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-rose-700 disabled:opacity-50"
+              className="rounded-full bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700 disabled:opacity-50"
             >
               {folyamatban
                 ? "Mentés…"
@@ -251,12 +256,78 @@ Utána ehhez a foglaláshoz már nem lehet más bizonylatot kiállítani.`
               type="button"
               onClick={() => setNyitva(false)}
               disabled={folyamatban}
-              className="rounded-full px-4 py-1.5 text-sm text-stone-600 ring-1 ring-stone-300 disabled:opacity-50"
+              className="rounded-full px-4 py-2 text-sm text-stone-600 ring-1 ring-stone-300 disabled:opacity-50"
             >
               Mégse
             </button>
           </div>
+          {!fizmod && <p className="text-xs text-stone-500">Válaszd ki a fizetési módot a kiállításhoz.</p>}
         </div>
+      )}
+    </div>
+  );
+}
+
+// Bizonytalan bizonylat lezárása: az admin megnézte a Számlázz.hu-ban, elkészült-e
+function BizonytalanPanel({ id, uzenet }: { id: number; uzenet: string | null }) {
+  const [szam, setSzam] = useState("");
+  const [visszajelzes, setVisszajelzes] = useState<{ ok: boolean; szoveg: string } | null>(null);
+  const [folyamatban, inditas] = useTransition();
+
+  function lezaras(elkeszult: boolean) {
+    if (
+      !elkeszult &&
+      !window.confirm(
+        "Biztosan NEM készült el a bizonylat? Csak akkor válaszd ezt, ha a Számlázz.hu-ban megnézted, és nincs ott. Utána újra ki lehet állítani."
+      )
+    ) {
+      return;
+    }
+    setVisszajelzes(null);
+    inditas(async () => {
+      const e = await bizonytalanLezarasAction({ id, elkeszult, bizonylatszam: szam });
+      setVisszajelzes({ ok: e.ok, szoveg: e.uzenet });
+    });
+  }
+
+  return (
+    <div className="mt-3 space-y-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
+      <p>
+        <strong>Ellenőrizd a Számlázz.hu-ban!</strong> Nem tudjuk biztosan, hogy a bizonylat elkészült-e.
+        {uzenet && <span className="mt-1 block">{uzenet}</span>}
+      </p>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="block">
+          <span className="font-medium">Ha elkészült: a száma</span>
+          <input
+            value={szam}
+            maxLength={50}
+            onChange={(e) => setSzam(e.target.value)}
+            placeholder="pl. NYGT-2026-12"
+            className="mt-1 block w-48 rounded-lg border border-amber-300 bg-white px-3 py-2 text-base sm:text-sm"
+          />
+        </label>
+        <button
+          type="button"
+          disabled={folyamatban || szam.trim().length < 3}
+          onClick={() => lezaras(true)}
+          className="rounded-full bg-stone-900 px-4 py-2 font-medium text-white disabled:opacity-50"
+        >
+          Elkészült – rögzítem
+        </button>
+        <button
+          type="button"
+          disabled={folyamatban}
+          onClick={() => lezaras(false)}
+          className="rounded-full px-4 py-2 ring-1 ring-amber-300 disabled:opacity-50"
+        >
+          Nem készült el
+        </button>
+      </div>
+      {visszajelzes && (
+        <p role={visszajelzes.ok ? "status" : "alert"} className={visszajelzes.ok ? "text-emerald-800" : "text-rose-700"}>
+          {visszajelzes.szoveg}
+        </p>
       )}
     </div>
   );

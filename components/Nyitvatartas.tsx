@@ -61,7 +61,7 @@ export default function Nyitvatartas() {
                 {nap.nap}
                 {maVan && <span className="ml-2 text-xs text-rose-600">ma</span>}
               </span>
-              <span className={nap.nyitas ? "text-stone-900" : "text-stone-400"}>
+              <span className={nap.nyitas ? "text-stone-900" : "text-stone-500"}>
                 {nap.nyitas ? `${nap.nyitas} – ${nap.zaras}` : "Zárva"}
               </span>
             </li>

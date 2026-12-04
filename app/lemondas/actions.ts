@@ -7,6 +7,7 @@ import { refresh } from "next/cache";
 import { vanAdatbazis, foglalasLemondasaKoddal } from "@/lib/adatbazis";
 import { kodFormaHelyes, kodLenyomat, LEMONDAS_HATARIDO_ORA } from "@/lib/lemondoKod";
 import { lemondasErtesites } from "@/lib/email";
+import { hibaNaplo } from "@/lib/naplo";
 
 export type VendegLemondasEredmeny = { ok: true } | { ok: false; uzenet: string };
 
@@ -21,12 +22,12 @@ export async function vendegLemondas(kod: unknown): Promise<VendegLemondasEredme
       refresh(); // az oldal újratöltve megmutatja, mi a helyzet
       return { ok: false, uzenet: "A foglalás nem mondható le online. Kérlek, hívd a szalont." };
     }
-    // A szalon e-mailt kap a lemondásról (a vendégnek nem kell megvárnia)
+    // A szalon e-mailt kap a lemondásról, a vendég pedig visszaigazolást (nem kell megvárnia)
     after(() => lemondasErtesites(lemondott));
     refresh();
     return { ok: true };
   } catch (hiba) {
-    console.error("Vendég általi lemondás sikertelen:", hiba);
+    hibaNaplo("Vendég általi lemondás sikertelen", hiba);
     return { ok: false, uzenet: "Váratlan hiba történt. Kérlek, próbáld újra, vagy hívd a szalont." };
   }
 }

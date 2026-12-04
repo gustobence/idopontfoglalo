@@ -6,8 +6,10 @@ import { useState, useTransition } from "react";
 import { letiltasFelvetele } from "@/app/admin/actions";
 import type { UtkozoFoglalas } from "@/lib/adatbazis";
 import { letiltasEllenorzes } from "@/lib/letiltas";
+import { formazDatum } from "@/lib/idopontok";
+import { formazTelefon } from "@/lib/validacio";
 
-const mezo = "mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm";
+const mezo = "mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-base sm:text-sm"; // 16px mobilon: így az iPhone nem nagyít rá
 
 export default function LetiltasUrlap({ ma }: { ma: string }) {
   const [tolDatum, setTolDatum] = useState(ma);
@@ -138,7 +140,7 @@ export default function LetiltasUrlap({ ma }: { ma: string }) {
           <ul className="mt-1 list-disc pl-5">
             {utkozok.map((f) => (
               <li key={`${f.datum}-${f.kezdes}`}>
-                {f.datum} {f.kezdes} – {f.nev} ({f.telefon})
+                {formazDatum(f.datum, { month: "long", day: "numeric", weekday: "short" })} {f.kezdes} – {f.nev} ({formazTelefon(f.telefon)})
               </li>
             ))}
           </ul>

@@ -30,6 +30,9 @@ export default function AdminFoglalasUrlap({ foglalasok, most }: Props) {
   const [diszitesId, setDiszitesId] = useState<string | null>(null);
   const [datum, setDatum] = useState(most.datum);
   const [ido, setIdo] = useState<string | null>(null);
+  // Kivételes időpont: nyitvatartáson kívül, letiltott napra vagy utólag (pl. bejáratos vendég)
+  const [kivetel, setKivetel] = useState(false);
+  const [kivetelIdo, setKivetelIdo] = useState("");
   const [vendeg, setVendeg] = useState(uresVendeg);
   const [hibak, setHibak] = useState<Hibak>({});
   const [uzenet, setUzenet] = useState<{ ok: boolean; szoveg: string } | null>(null);
@@ -44,7 +47,13 @@ export default function AdminFoglalasUrlap({ foglalasok, most }: Props) {
     datum >= most.datum && datum <= utolsoNap
       ? szabadIdopontok({ datum, idotartamPerc: osszes.idotartamPerc, nyitvatartas, foglalasok, most, minElooPerc: 0 })
       : [];
-  const ervenyesIdo = ido && idopontok.includes(ido) ? ido : null;
+  const ervenyesIdo = kivetel
+    ? /^([01]\d|2[0-3]):[0-5]\d$/.test(kivetelIdo)
+      ? kivetelIdo
+      : null
+    : ido && idopontok.includes(ido)
+      ? ido
+      : null;
 
   function mezoValtozas(nev: keyof typeof uresVendeg, ertek: string) {
     setVendeg((v) => ({ ...v, [nev]: ertek }));
@@ -63,7 +72,14 @@ export default function AdminFoglalasUrlap({ foglalasok, most }: Props) {
     if (Object.keys(h).length > 0) return;
 
     inditas(async () => {
-      const eredmeny = await adminFoglalasFelvetele({ szolgaltatasId, diszitesId, datum, ido: ervenyesIdo, ...vendeg });
+      const eredmeny = await adminFoglalasFelvetele({
+        szolgaltatasId,
+        diszitesId,
+        datum,
+        ido: ervenyesIdo,
+        kivetel,
+        ...vendeg,
+      });
       if (!eredmeny.ok) {
         if (eredmeny.hibak) setHibak(eredmeny.hibak);
         setUzenet({ ok: false, szoveg: eredmeny.uzenet });
@@ -74,10 +90,13 @@ export default function AdminFoglalasUrlap({ foglalasok, most }: Props) {
         ok: true,
         szoveg:
           `Elmentve: ${vendeg.nev.trim()}, ${nap} ${ervenyesIdo}.` +
-          (eredmeny.levelMegy ? " A vendég e-mailben visszaigazolást kap." : ""),
+          (eredmeny.levelMegy
+            ? " A vendég e-mailben visszaigazolást kap."
+            : " Ha a vendég még nem ismeri, mondd el neki, hol olvashat az adatkezelésről (weboldal → Adatkezelés)."),
       });
       setVendeg(uresVendeg);
       setIdo(null);
+      setKivetelIdo("");
     });
   }
 
@@ -122,18 +141,42 @@ export default function AdminFoglalasUrlap({ foglalasok, most }: Props) {
       </p>
 
       {/* 2. Nap és időpont */}
+      <label className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-100">
+        <input
+          type="checkbox"
+          checked={kivetel}
+          onChange={(e) => setKivetel(e.target.checked)}
+          className="mt-0.5 h-4 w-4 accent-rose-600"
+        />
+        <span>
+          <strong>Kivételes időpont</strong> – nyitvatartáson kívül, letiltott napra, vagy utólag (pl. már
+          lezajlott kezelés, amihez nyugtát adnál). Csak azt ellenőrizzük, hogy ne fedjen át másik foglalással.
+        </span>
+      </label>
       <label className="block text-sm">
         <span className="font-medium text-stone-700">Nap</span>
         <input
           type="date"
-          min={most.datum}
-          max={utolsoNap}
+          min={kivetel ? undefined : most.datum}
+          max={kivetel ? undefined : utolsoNap}
           value={datum}
           onChange={(e) => setDatum(e.target.value)}
           className={mezoStilus()}
           required
         />
       </label>
+      {kivetel ? (
+        <label className="block text-sm">
+          <span className="font-medium text-stone-700">Kezdés (óra:perc)</span>
+          <input
+            type="time"
+            step={300}
+            value={kivetelIdo}
+            onChange={(e) => setKivetelIdo(e.target.value)}
+            className={`${mezoStilus()} sm:w-40`}
+          />
+        </label>
+      ) : (
       <div>
         <p className="text-sm font-medium text-stone-700">Időpont</p>
         {idopontok.length === 0 ? (
@@ -145,6 +188,7 @@ export default function AdminFoglalasUrlap({ foglalasok, most }: Props) {
                 key={i}
                 type="button"
                 onClick={() => setIdo(i)}
+                aria-pressed={i === ervenyesIdo}
                 className={`rounded-lg py-2.5 text-sm font-medium ring-1 ${
                   i === ervenyesIdo
                     ? "bg-rose-600 text-white ring-rose-600"
@@ -157,15 +201,23 @@ export default function AdminFoglalasUrlap({ foglalasok, most }: Props) {
           </div>
         )}
       </div>
+      )}
 
       {/* 3. Vendég */}
       <div className="grid gap-3 sm:grid-cols-2">
         <Mezo cimke="Név" hiba={hibak.nev}>
-          <input value={vendeg.nev} onChange={(e) => mezoValtozas("nev", e.target.value)} className={mezoStilus(hibak.nev)} />
+          {/* autoComplete="off": különben a telefon a SAJÁT adataidat ajánlaná fel */}
+          <input
+            autoComplete="off"
+            value={vendeg.nev}
+            onChange={(e) => mezoValtozas("nev", e.target.value)}
+            className={mezoStilus(hibak.nev)}
+          />
         </Mezo>
         <Mezo cimke="Telefonszám" hiba={hibak.telefon}>
           <input
             type="tel"
+            autoComplete="off"
             value={vendeg.telefon}
             onChange={(e) => mezoValtozas("telefon", e.target.value)}
             className={mezoStilus(hibak.telefon)}
@@ -175,6 +227,7 @@ export default function AdminFoglalasUrlap({ foglalasok, most }: Props) {
       <Mezo cimke="E-mail (nem kötelező – ha megadod, a vendég visszaigazolást kap)" hiba={hibak.email}>
         <input
           type="email"
+          autoComplete="off"
           value={vendeg.email}
           onChange={(e) => mezoValtozas("email", e.target.value)}
           className={mezoStilus(hibak.email)}
@@ -201,6 +254,7 @@ export default function AdminFoglalasUrlap({ foglalasok, most }: Props) {
 
       {uzenet && (
         <p
+          role={uzenet.ok ? "status" : "alert"}
           className={`rounded-xl px-3 py-2 text-sm ring-1 ${
             uzenet.ok ? "bg-emerald-50 text-emerald-800 ring-emerald-100" : "bg-rose-50 text-rose-800 ring-rose-100"
           }`}

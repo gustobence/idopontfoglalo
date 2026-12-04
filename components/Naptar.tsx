@@ -53,7 +53,7 @@ export default function Naptar({ ma, utolsoNap, szabadDb, kivalasztott, onValasz
       </div>
 
       {/* A hét napjainak rövid neve */}
-      <div className="mt-3 grid grid-cols-7 text-center text-xs font-medium text-stone-400">
+      <div className="mt-3 grid grid-cols-7 text-center text-xs font-medium text-stone-500">
         {HET_NAPJAI.map((n) => (
           <div key={n} className="py-1">
             {n}

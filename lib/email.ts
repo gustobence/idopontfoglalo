@@ -12,6 +12,9 @@ import {
   szalonErtesites,
   szalonLemondasErtesites,
   vendegVisszaigazolas,
+  vendegSzalonLemondta,
+  vendegLemondasVisszaigazolas,
+  vendegEmlekezteto,
   type Level,
   type LevelFoglalas,
   type LemondottFoglalas,
@@ -24,6 +27,12 @@ const szalonCim = process.env.EMAIL_SZALON_ERTESITES;
 
 export function emailBeallitva(): boolean {
   return Boolean(kulcs && felado && szalonCim);
+}
+
+// Az adatkezelési tájékoztató teljes címe a levelekbe (ha az OLDAL_URL be van állítva)
+function adatkezelesLink(): string | null {
+  const oldal = process.env.OLDAL_URL?.trim().replace(/\/+$/, "");
+  return oldal ? `${oldal}/adatkezeles` : null;
 }
 
 async function kuldes(cimzett: string, level: Level, valaszcim: string): Promise<void> {
@@ -59,7 +68,7 @@ export async function foglalasiLevelek(f: LevelFoglalas, lemondasLink: string | 
     // a szalon a válasz gombbal közvetlenül a vendégnek írhat
     kuldes(szalonCim!, szalonErtesites(f), f.email),
     // a vendég a válasz gombbal a szalonnak írhat
-    kuldes(f.email, vendegVisszaigazolas(f, szalon, lemondasLink, LEMONDAS_HATARIDO_ORA), szalonCim!),
+    kuldes(f.email, vendegVisszaigazolas(f, szalon, lemondasLink, LEMONDAS_HATARIDO_ORA, adatkezelesLink()), szalonCim!),
   ]);
   const nevek = ["szalon értesítő", "vendég visszaigazolás"];
   eredmenyek.forEach((e, i) => {
@@ -67,14 +76,45 @@ export async function foglalasiLevelek(f: LevelFoglalas, lemondasLink: string | 
   });
 }
 
-// A vendég online lemondta a foglalását → értesítjük a szalont. Ez sem dob hibát.
-export async function lemondasErtesites(f: LemondottFoglalas): Promise<void> {
+// A vendég online lemondta a foglalását → értesítjük a szalont, és visszaigazoljuk a vendégnek.
+// Ez sem dob hibát.
+export async function lemondasErtesites(f: LemondottFoglalas & { email: string }): Promise<void> {
   if (!emailBeallitva()) return;
+  const eredmenyek = await Promise.allSettled([
+    kuldes(szalonCim!, szalonLemondasErtesites(f), f.email || szalonCim!),
+    ...(f.email ? [kuldes(f.email, vendegLemondasVisszaigazolas(f, szalon), szalonCim!)] : []),
+  ]);
+  eredmenyek.forEach((e) => {
+    if (e.status === "rejected") console.error("E-mail (lemondás) küldése sikertelen:", e.reason);
+  });
+}
+
+// Az ADMIN mondta le a foglalást → a vendég (ha van e-mail-címe) értesítést kap. Nem dob hibát.
+export async function vendegLemondasSzalonAltal(f: LemondottFoglalas & { email: string }): Promise<void> {
+  if (!emailBeallitva() || !f.email) return;
   try {
-    // a vendégnek nincs e-mail-címe ebben az adatban → a válaszcím a szalon saját címe
-    await kuldes(szalonCim!, szalonLemondasErtesites(f), szalonCim!);
+    await kuldes(f.email, vendegSzalonLemondta(f, szalon), szalonCim!);
   } catch (hiba) {
-    console.error("E-mail (lemondás értesítő) küldése sikertelen:", hiba);
+    console.error("E-mail (lemondás a szalon részéről) küldése sikertelen:", hiba);
+  }
+}
+
+// Emlékeztető a foglalás előtti napon (a napi karbantartás küldi). true = kiment.
+export async function emlekeztetoKuldese(f: {
+  datum: string;
+  kezdes: string;
+  vege: string;
+  szolgaltatasNev: string;
+  nev: string;
+  email: string;
+}): Promise<boolean> {
+  if (!emailBeallitva() || !f.email) return false;
+  try {
+    await kuldes(f.email, vendegEmlekezteto(f, szalon), szalonCim!);
+    return true;
+  } catch (hiba) {
+    console.error("E-mail (emlékeztető) küldése sikertelen:", hiba);
+    return false;
   }
 }
 
@@ -83,7 +123,7 @@ export async function lemondasErtesites(f: LemondottFoglalas): Promise<void> {
 export async function vendegVisszaigazolasKuldese(f: LevelFoglalas, lemondasLink: string | null): Promise<void> {
   if (!emailBeallitva() || !f.email) return;
   try {
-    await kuldes(f.email, vendegVisszaigazolas(f, szalon, lemondasLink, LEMONDAS_HATARIDO_ORA), szalonCim!);
+    await kuldes(f.email, vendegVisszaigazolas(f, szalon, lemondasLink, LEMONDAS_HATARIDO_ORA, adatkezelesLink()), szalonCim!);
   } catch (hiba) {
     console.error("E-mail (vendég visszaigazolás, admin foglalás) küldése sikertelen:", hiba);
   }

@@ -57,8 +57,8 @@ export default function AdatkezelesOldal() {
               ha írsz.
             </li>
             <li>
-              <b>Cél:</b> a foglalás nyilvántartása, a visszaigazoló e-mail elküldése, és hogy szükség esetén (pl.
-              időpontváltozásnál) elérjünk.
+              <b>Cél:</b> a foglalás nyilvántartása, a visszaigazoló e-mail és a foglalás előtti napon egy emlékeztető
+              e-mail elküldése, és hogy szükség esetén (pl. időpontváltozásnál) elérjünk.
             </li>
             <li>
               <b>Jogalap:</b> a szolgáltatás igénybevételéhez (szerződés megkötéséhez és teljesítéséhez) szükséges
@@ -96,10 +96,10 @@ export default function AdatkezelesOldal() {
 
           <h3 className="mt-5 font-semibold text-stone-900">d) A weboldal biztonsága</h3>
           <p className="mt-2">
-            A szalon belső (admin) felületére történő belépési kísérleteknél az IP-címet rögzítjük, hogy a jelszó
-            próbálgatását megakadályozzuk. Jogalap: jogos érdek (a rendszer és a vendégadatok védelme) – GDPR 6. cikk (1)
-            f) pont. Az IP-címet 1 nap után automatikusan töröljük. Ez a vendégeket csak akkor érinti, ha megnyitják a
-            belépési oldalt.
+            Az online foglalásnál és a szalon belső (admin) felületére történő belépési kísérleteknél az IP-címet
+            rögzítjük, hogy a visszaéléseket (pl. a naptár gépi „beteltését”, a jelszó próbálgatását) megakadályozzuk.
+            Jogalap: jogos érdek (a rendszer és a vendégadatok védelme) – GDPR 6. cikk (1) f) pont. Az IP-címet 1 nap
+            után automatikusan töröljük.
           </p>
         </Fejezet>
 
@@ -110,7 +110,10 @@ export default function AdatkezelesOldal() {
               esetleges reklamációnál vagy későbbi kérdésnél vissza tudjuk keresni).
             </li>
             <li>Számla, nyugta és a hozzá szükséges adatok: 8 év (jogszabályi kötelezettség).</li>
-            <li>Belépési kísérletek IP-címe: 1 nap.</li>
+            <li>A foglalási és belépési kísérletek IP-címe: 1 nap.</li>
+            <li>
+              Az e-mail-szolgáltató (Brevo) a kiküldött levelek naplóját a saját szabályzata szerint ideig őrzi meg.
+            </li>
           </ul>
         </Fejezet>
 

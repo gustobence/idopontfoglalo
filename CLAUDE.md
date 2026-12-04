@@ -56,11 +56,21 @@ A szalon adatai még **tesztadatok** (`lib/salon.ts`), a valódiak később ker�
   Meglévő adatbázison: `db/migracio-02-szamlazas.sql`. Kulcs: `SZAMLAZZ_AGENT_KULCS` a .env.local-ban.
   Nyugta e-mailben csak ha van e-mail-cím. Kézi (papír) nyugta rögzíthető (`tipus = 'kezi_nyugta'`,
   Számlázz.hu nélkül, `db/migracio-06-kezi-nyugta.sql`) – ez is "a bizonylat", második nem állítható ki.
-- Hátra van: élesítés (saját domaines feladó + Brevo domain-hitelesítés).
+- Élesítés előtti javítások (`feature/elesites-elott`, `db/migracio-07-elesites-elott.sql`):
+  - nyilvános foglalás: IP-nkénti korlát (`foglalasi_probak`, 5/óra), "csapda" mező (`honlap`), vendégenként max. 3 nyitott foglalás;
+  - az adatokat a szerver kitakarítva menti (`adatokTisztitasa`: egységes telefonszám, vezérlőkarakterek nélkül);
+    a hosszt karakterben számoljuk, mint a Postgres; a naplóba csak hibakód kerül (`lib/naplo.ts`), személyes adat nem;
+  - napi karbantartás: `GET /api/karbantartas` (`CRON_SECRET`): anonimizálás, IP-törlés, emlékeztető levél (`emlekezteto_kuldve`);
+  - Számlázz.hu: bizonytalan eredmény → `bizonylatok.statusz = 'bizonytalan'`, az admin a Számlázz.hu-ban ellenőrzi és lezárja
+    (addig se újrakiállítás, se kézi nyugta); azonosító előtag: `SZAMLAZZ_AZONOSITO_ELOTAG`;
+  - IP-cím: `lib/ip.ts` (`IP_FEJLEC`, Vercelen automatikus); a szalon címe/telefonja: `NEXT_PUBLIC_SZALON_CIM/_TELEFON`;
+  - admin: kivételes időpont (utólag / nyitvatartáson kívül), lemondáskor a vendég e-mailt kap, figyelmeztetés hiányzó beállításra.
+- Hátra van (a fejlesztő / a szalon dönt): valódi adatok, tárhely (Vercel Hobby nem kereskedelmi), saját domaines feladó,
+  időzítő beállítása, jogi átnézés (ÁSZF, impresszum). Nyitvatartás és szolgáltatások szerkesztése az adminban még nincs.
 
 ## Parancsok
 
-- `npm run dev` – fejlesztői szerver, `npm test` – automatikus tesztek (`lib/*.test.ts`),
+- `npm run dev` – fejlesztői szerver, `npm test` – automatikus tesztek (`lib/*.test.ts`, 74 db),
   `npm run lint`, `npm run build` – ellenőrzések.
 - `npm run db:setup` (első adatbázis-beállítás), `npm run db:check` (kapcsolat + foglalások),
   `npm run db:utkozes-proba` (egyidejű dupla foglalás próbája), `npm run admin:jelszo` (admin jelszó).

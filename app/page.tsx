@@ -6,6 +6,10 @@ import { szalon } from "@/lib/salon";
 import Megjelenes from "@/components/Megjelenes";
 import SzolgaltatasValaszto from "@/components/SzolgaltatasValaszto";
 import Nyitvatartas from "@/components/Nyitvatartas";
+import JoTudni from "@/components/JoTudni";
+import { terkepLink } from "@/lib/emailSablonok";
+
+const telefonLink = `tel:${szalon.telefon.replace(/[^+0-9]/g, "")}`;
 
 const menupontok = [
   { cim: "Árlista", hivatkozas: "#szolgaltatasok" },
@@ -49,7 +53,8 @@ export default function Home() {
             <div className="lebego absolute bottom-0 left-1/3 h-64 w-64 rounded-full bg-pink-100/70 blur-3xl" />
           </div>
 
-          <Megjelenes>
+          {/* A nyitó rész NEM animált: azonnal látszik, akkor is, ha a JavaScript lassan töltődik be */}
+          <div>
             <p className="text-sm font-medium uppercase tracking-[0.3em] text-rose-600">
               Körömápolás
             </p>
@@ -57,9 +62,9 @@ export default function Home() {
               {szalon.nev}
             </h1>
             <p className="mx-auto mt-5 max-w-md text-lg text-stone-600">{szalon.szlogen}</p>
-          </Megjelenes>
+          </div>
 
-          <Megjelenes kesleltetesMs={150}>
+          <div>
             <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <a
                 href="#szolgaltatasok"
@@ -74,7 +79,7 @@ export default function Home() {
                 Nyitvatartás
               </a>
             </div>
-          </Megjelenes>
+          </div>
         </section>
 
         {/* 2. Bemutatkozás */}
@@ -114,21 +119,42 @@ export default function Home() {
               <p className="mt-4 text-stone-700">{szalon.cim}</p>
               {/* A tel: link telefonon egy koppintással hívást indít */}
               <a
-                href={`tel:${szalon.telefon.replaceAll(" ", "")}`}
+                href={telefonLink}
                 className="mt-1 inline-block text-stone-700 underline decoration-rose-300 underline-offset-4 transition hover:text-rose-600"
               >
                 {szalon.telefon}
               </a>
+              <a
+                href={terkepLink(szalon.cim)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1 block text-sm text-rose-700 underline underline-offset-4"
+              >
+                Útvonaltervezés
+              </a>
             </div>
           </Megjelenes>
+        </section>
+
+        <section className="mx-auto max-w-3xl px-4 pb-12">
+          <JoTudni arSav={false} />
         </section>
       </main>
 
       <footer className="border-t border-stone-200 px-4 py-6 text-center text-sm text-stone-500">
-        © {szalon.nev} ·{" "}
-        <Link href="/adatkezeles" className="hover:text-rose-600">
-          Adatkezelési tájékoztató
-        </Link>
+        {/* Mobilon nincs felső menü – a fontos adatok itt is megvannak */}
+        <p>
+          {szalon.cim} ·{" "}
+          <a href={telefonLink} className="hover:text-rose-600">
+            {szalon.telefon}
+          </a>
+        </p>
+        <p className="mt-2">
+          © {szalon.nev} ·{" "}
+          <Link href="/adatkezeles" className="hover:text-rose-600">
+            Adatkezelési tájékoztató
+          </Link>
+        </p>
       </footer>
     </>
   );

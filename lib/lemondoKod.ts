@@ -4,8 +4,8 @@
 // - Ez a fájl nem ér el adatbázist, ezért automatikusan tesztelhető.
 import { createHash, randomBytes } from "node:crypto";
 
-// Ennyi órával a kezdés előtt lehet még online lemondani (utána csak telefonon)
-export const LEMONDAS_HATARIDO_ORA = 24;
+// A határidő a lemondasSzabaly.ts-ben van (a böngésző is használja); innen is elérhető
+export { LEMONDAS_HATARIDO_ORA } from "./lemondasSzabaly.ts";
 
 // "base64url": csak betűk, számok, "-" és "_" → biztonságosan mehet linkbe
 export function ujLemondoKod(): { kod: string; hash: string } {

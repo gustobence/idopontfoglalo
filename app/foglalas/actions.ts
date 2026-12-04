@@ -13,12 +13,29 @@ import {
   formazArSav,
 } from "@/lib/salon";
 import { szabadIdopontok, budapestiMost, napHozzaad } from "@/lib/idopontok";
-import { ellenorizAdatok, type FoglalasiAdatok, type Hibak } from "@/lib/validacio";
+import {
+  ellenorizAdatok,
+  adatokTisztitasa,
+  szamlaCimTisztitasa,
+  letezoDatum,
+  letezoIdo,
+  type FoglalasiAdatok,
+  type Hibak,
+} from "@/lib/validacio";
 import { aktualisFoglalasok, vanAdatbazis } from "@/lib/foglalasok";
-import { foglalasMentese } from "@/lib/adatbazis";
+import { foglalasMentese, foglalasiProbaRogzitese, vendegAktivFoglalasai } from "@/lib/adatbazis";
+import { latogatoIp } from "@/lib/ip";
+import { hibaNaplo } from "@/lib/naplo";
 import { foglalasiLevelek } from "@/lib/email";
 import { after } from "next/server";
 import { ujLemondoKod, lemondasLink } from "@/lib/lemondoKod";
+
+// Visszaélés elleni korlátok (a naptár "betelítése", kéretlen levelek küldetése ellen):
+const MAX_FOGLALAS_IP_ORANKENT = 5; // egy IP-címről óránként legfeljebb ennyi foglalás
+const MAX_AKTIV_FOGLALAS_VENDEGENKENT = 3; // egy vendégnek (telefon / e-mail) egyszerre ennyi nyitott foglalása lehet
+
+const ALTALANOS_HIBA =
+  "Váratlan hiba történt, a foglalás nem mentődött el. Kérlek, próbáld újra, vagy hívd a szalont.";
 
 export type FoglalasEredmeny =
   | { ok: true; tesztuzem: boolean }
@@ -33,10 +50,8 @@ export async function foglalasLetrehozasa(bemenet: unknown): Promise<FoglalasEre
   if (
     typeof b?.szolgaltatasId !== "string" ||
     (b.diszitesId !== null && typeof b.diszitesId !== "string") ||
-    typeof b.datum !== "string" ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(b.datum) ||
-    typeof b.ido !== "string" ||
-    !/^\d{2}:\d{2}$/.test(b.ido) ||
+    !letezoDatum(b.datum) || // valódi naptári nap (a "2026-13-01" nem az)
+    !letezoIdo(b.ido) ||
     !a ||
     typeof a.nev !== "string" ||
     typeof a.telefon !== "string" ||
@@ -50,6 +65,16 @@ export async function foglalasLetrehozasa(bemenet: unknown): Promise<FoglalasEre
   ) {
     return { ok: false, kod: "hiba", uzenet: "Hibás kérés. Kérlek, töltsd újra az oldalt." };
   }
+  const datum: string = b.datum;
+  const ido: string = b.ido;
+
+  // "Csapda" mező a robotoknak: a vendég nem látja (el van rejtve), így nem is tölti ki – egy
+  // automata program viszont jellemzően minden mezőt kitölt. Ilyenkor "sikert" mutatunk, de nem
+  // mentünk el semmit és nem küldünk levelet (a robot így nem tudja meg, hogy lebukott).
+  if (typeof b.honlap === "string" && b.honlap.trim() !== "") {
+    return { ok: true, tesztuzem: false };
+  }
+
   const adatok: FoglalasiAdatok = {
     nev: a.nev,
     telefon: a.telefon,
@@ -80,20 +105,29 @@ export async function foglalasLetrehozasa(bemenet: unknown): Promise<FoglalasEre
     return { ok: false, kod: "hibas_adat", hibak };
   }
 
+  // A kitakarított adatok (felesleges szóközök nélkül, egységes telefonszámmal) – ezt mentjük el
+  const tiszta = adatokTisztitasa(adatok);
+
   // 4. Foglalható időpont? (Nem múltbeli, nincs túl messze, nyitvatartáson belül, szabad.)
   const most = budapestiMost();
   const utolsoNap = napHozzaad(most.datum, foglalasiSzabalyok.foglalhatoNapok - 1);
-  const foglalasok = await aktualisFoglalasok();
+  let foglalasok;
+  try {
+    foglalasok = await aktualisFoglalasok();
+  } catch (hiba) {
+    hibaNaplo("A foglalások lekérdezése sikertelen", hiba);
+    return { ok: false, kod: "hiba", uzenet: ALTALANOS_HIBA };
+  }
   const szabad =
-    b.datum <= utolsoNap &&
+    datum <= utolsoNap &&
     szabadIdopontok({
-      datum: b.datum,
+      datum,
       idotartamPerc: osszes.idotartamPerc,
       nyitvatartas,
       foglalasok,
       most,
       minElooPerc: foglalasiSzabalyok.minElorePerc,
-    }).includes(b.ido);
+    }).includes(ido);
 
   if (!szabad) {
     return {
@@ -108,7 +142,29 @@ export async function foglalasLetrehozasa(bemenet: unknown): Promise<FoglalasEre
     return { ok: true, tesztuzem: true };
   }
 
-  // 6. Mentés. Ha két vendég egyszerre foglalná ugyanazt, a 4. lépésen mindkettő átjuthat –
+  // 6. Visszaélés elleni korlátok (csak valódi, adatbázisos üzemben)
+  try {
+    const probak = await foglalasiProbaRogzitese(await latogatoIp(), 60);
+    if (probak > MAX_FOGLALAS_IP_ORANKENT) {
+      return {
+        ok: false,
+        kod: "hiba",
+        uzenet: "Túl sok foglalási kísérlet érkezett erről a hálózatról. Kérlek, próbáld újra később, vagy hívd a szalont.",
+      };
+    }
+    if ((await vendegAktivFoglalasai(tiszta.telefon, tiszta.email)) >= MAX_AKTIV_FOGLALAS_VENDEGENKENT) {
+      return {
+        ok: false,
+        kod: "hiba",
+        uzenet: `Ezzel a telefonszámmal / e-mail-címmel már ${MAX_AKTIV_FOGLALAS_VENDEGENKENT} nyitott foglalásod van. Újabbat telefonon tudsz kérni.`,
+      };
+    }
+  } catch (hiba) {
+    hibaNaplo("A foglalási korlát ellenőrzése sikertelen", hiba);
+    return { ok: false, kod: "hiba", uzenet: ALTALANOS_HIBA };
+  }
+
+  // 7. Mentés. Ha két vendég egyszerre foglalná ugyanazt, a 4. lépésen mindkettő átjuthat –
   //    ezt végül az adatbázis átfedés-tiltása dönti el: csak az egyik mentés sikerül.
   // A vendég titkos lemondó kódja: a lenyomat az adatbázisba, maga a kód csak a vendég levelébe kerül
   const lemondoKod = ujLemondoKod();
@@ -123,22 +179,16 @@ export async function foglalasLetrehozasa(bemenet: unknown): Promise<FoglalasEre
           ? osszes.nev
           : `${osszes.nev} (ár: ${formazArSav(osszes.arMin, osszes.arMax)})`,
       arFt: osszes.arMin,
-      datum: b.datum,
-      kezdes: b.ido,
+      datum,
+      kezdes: ido,
       idotartamPerc: osszes.idotartamPerc,
-      nev: adatok.nev.trim(),
-      telefon: adatok.telefon.trim(),
-      email: adatok.email.trim(),
-      megjegyzes: adatok.megjegyzes.trim(),
+      nev: tiszta.nev,
+      telefon: tiszta.telefon,
+      email: tiszta.email,
+      megjegyzes: tiszta.megjegyzes,
       lemondoKodHash: lemondoKod.hash,
       // A címet csak akkor mentjük el, ha a vendég számlát kért (adattakarékosság)
-      szamlaCim: adatok.szamlatKer
-        ? {
-            irsz: adatok.szamlaIrsz.trim(),
-            telepules: adatok.szamlaTelepules.trim(),
-            cim: adatok.szamlaCim.trim(),
-          }
-        : null,
+      szamlaCim: adatok.szamlatKer ? szamlaCimTisztitasa(adatok) : null,
     });
 
     if (mentes.eredmeny === "utkozes") {
@@ -157,13 +207,14 @@ export async function foglalasLetrehozasa(bemenet: unknown): Promise<FoglalasEre
       szolgaltatasNev: osszes.nev,
       arMin: osszes.arMin,
       arMax: osszes.arMax,
-      datum: b.datum,
-      kezdes: b.ido,
+      datum,
+      kezdes: ido,
       idotartamPerc: osszes.idotartamPerc,
-      nev: adatok.nev.trim(),
-      telefon: adatok.telefon.trim(),
-      email: adatok.email.trim(),
-      megjegyzes: adatok.megjegyzes.trim(),
+      nev: tiszta.nev,
+      telefon: tiszta.telefon,
+      email: tiszta.email,
+      megjegyzes: tiszta.megjegyzes,
+      szamlatKer: adatok.szamlatKer,
     };
     // A lemondó link (ha az OLDAL_URL nincs beállítva, a levélben nem lesz link)
     const link = lemondasLink(process.env.OLDAL_URL, lemondoKod.kod);
@@ -173,11 +224,8 @@ export async function foglalasLetrehozasa(bemenet: unknown): Promise<FoglalasEre
   } catch (hiba) {
     // A részleteket a szerver naplójába írjuk, a vendégnek csak általános üzenetet mutatunk
     // (a technikai részletek – pl. adatbázisnév – nem tartoznak a vendégre).
-    console.error("Foglalás mentése sikertelen:", hiba);
-    return {
-      ok: false,
-      kod: "hiba",
-      uzenet: "Váratlan hiba történt, a foglalás nem mentődött el. Kérlek, próbáld újra, vagy hívd a szalont.",
-    };
+    // (csak a hibakód kerül a naplóba – a vendég adatai nem, lásd lib/naplo.ts)
+    hibaNaplo("Foglalás mentése sikertelen", hiba);
+    return { ok: false, kod: "hiba", uzenet: ALTALANOS_HIBA };
   }
 }

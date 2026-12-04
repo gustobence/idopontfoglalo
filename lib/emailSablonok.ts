@@ -20,6 +20,7 @@ export type LevelFoglalas = {
   telefon: string;
   email: string;
   megjegyzes: string;
+  szamlatKer?: boolean; // a szalon értesítőjében jelezzük
 };
 
 export type LevelSzalon = {
@@ -69,14 +70,30 @@ function htmlKeret(cim: string, torzs: string): string {
   );
 }
 
+// Útvonaltervező link a szalon címéhez (Google Térkép)
+export function terkepLink(cim: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cim)}`;
+}
+
+// Az adatkezelési tájékoztató említése a levél alján (a telefonon foglaló vendég így is megkapja)
+function adatkezelesSor(link: string | null): { szoveg: string; html: string } | null {
+  if (!link) return null;
+  return {
+    szoveg: `Az adataid kezeléséről itt olvashatsz: ${link}`,
+    html: `<p style="margin-top:24px;color:#78716c;font-size:12px">Az adataid kezeléséről az <a href="${html(link)}" style="color:#78716c">adatkezelési tájékoztatóban</a> olvashatsz.</p>`,
+  };
+}
+
 // 1. Visszaigazolás a VENDÉGNEK
 // lemondasLink: a vendég titkos lemondó linkje (null = nincs link, pl. ha nincs beállítva az OLDAL_URL)
 // hataridoOra: eddig lehet online lemondani a kezdés előtt
+// adatkezelesLink: az adatkezelési tájékoztató címe (null = nincs beállítva az OLDAL_URL)
 export function vendegVisszaigazolas(
   f: LevelFoglalas,
   szalon: LevelSzalon,
   lemondasLink: string | null = null,
-  hataridoOra = 24
+  hataridoOra = 24,
+  adatkezelesLink: string | null = null
 ): Level {
   const r = reszletek(f);
   const sorok: [string, string][] = [
@@ -85,7 +102,9 @@ export function vendegVisszaigazolas(
     ["Időtartam", r.idotartam],
     ["Ár", r.ar],
     ["Cím", szalon.cim],
+    ["Telefon", szalon.telefon],
   ];
+  const adatkezeles = adatkezelesSor(adatkezelesLink);
   const lemondas = lemondasLink
     ? `Ha mégsem tudsz jönni, a kezdés előtt legalább ${hataridoOra} órával online is lemondhatod a foglalást az alábbi linken. Később kérlek, telefonon jelezd (${szalon.telefon}).`
     : `Ha mégsem tudsz jönni, kérlek, minél előbb jelezd telefonon (${szalon.telefon}) vagy válaszlevélben.`;
@@ -93,31 +112,35 @@ export function vendegVisszaigazolas(
   const szoveg = [
     `Kedves ${f.nev}!`,
     "",
-    `Köszönjük a foglalást! Várunk a(z) ${szalon.nev} szalonban.`,
+    "Köszönjük a foglalást, szeretettel várunk!",
     "",
     ...sorok.map(([c, e]) => `${c}: ${e}`),
+    `Útvonal: ${terkepLink(szalon.cim)}`,
     "",
     lemondas,
     ...(lemondasLink ? [`Lemondás: ${lemondasLink}`] : []),
     "",
     `Üdvözlettel:`,
     szalon.nev,
+    ...(adatkezeles ? ["", adatkezeles.szoveg] : []),
   ].join("\n");
 
   const torzs =
     `<p>Kedves ${html(f.nev)}!</p>` +
-    `<p>Köszönjük a foglalást! Várunk a(z) ${html(szalon.nev)} szalonban.</p>` +
+    `<p>Köszönjük a foglalást, szeretettel várunk!</p>` +
     htmlTablazat(sorok) +
+    `<p><a href="${html(terkepLink(szalon.cim))}" style="color:#be123c">Útvonaltervezés a szalonhoz</a></p>` +
     `<p style="margin-top:16px">${html(lemondas)}</p>` +
     (lemondasLink
       ? `<p><a href="${html(lemondasLink)}" style="display:inline-block;padding:8px 16px;border:1px solid #d6d3d1;border-radius:999px;color:#44403c;text-decoration:none">Foglalás lemondása</a></p>`
       : "") +
-    `<p>Üdvözlettel:<br>${html(szalon.nev)}</p>`;
+    `<p>Üdvözlettel:<br>${html(szalon.nev)}</p>` +
+    (adatkezeles?.html ?? "");
 
   return {
     targy: `Foglalás visszaigazolása – ${r.nap.replace(/^\d{4}\. /, "")} ${f.kezdes}`,
     szoveg,
-    html: htmlKeret("Foglalásod rögzítettük", torzs),
+    html: htmlKeret("Rögzítettük a foglalásodat", torzs),
   };
 }
 
@@ -130,8 +153,9 @@ export function szalonErtesites(f: LevelFoglalas): Level {
     ["Ár", r.ar],
     ["Vendég", f.nev],
     ["Telefon", f.telefon],
-    ["E-mail", f.email],
+    ["E-mail", f.email || "nincs megadva"],
   ];
+  if (f.szamlatKer) sorok.push(["Bizonylat", "SZÁMLÁT KÉR (a címe az adminban látszik)"]);
   if (f.megjegyzes) sorok.push(["Megjegyzés", f.megjegyzes]);
 
   const szoveg = [
@@ -180,5 +204,103 @@ export function szalonLemondasErtesites(f: LemondottFoglalas): Level {
       "Lemondott foglalás",
       htmlTablazat(sorok) + `<p style="margin-top:16px;color:#78716c;font-size:13px">${html(megjegyzes)}</p>`
     ),
+  };
+}
+
+// 4. A VENDÉGNEK: a szalon lemondta a foglalását (az adminban)
+export function vendegSzalonLemondta(f: LemondottFoglalas, szalon: LevelSzalon): Level {
+  const nap = formazDatum(f.datum, { year: "numeric", month: "long", day: "numeric", weekday: "long" });
+  const szoveg = [
+    `Kedves ${f.nev}!`,
+    "",
+    `Sajnos le kellett mondanunk a foglalásodat: ${f.szolgaltatasNev}, ${nap}, ${f.kezdes}–${f.vege}.`,
+    "Elnézést kérünk a kellemetlenségért! Új időpontot online vagy telefonon foglalhatsz.",
+    "",
+    `Telefon: ${szalon.telefon}`,
+    "",
+    "Üdvözlettel:",
+    szalon.nev,
+  ].join("\n");
+  const torzs =
+    `<p>Kedves ${html(f.nev)}!</p>` +
+    `<p>Sajnos le kellett mondanunk a foglalásodat:</p>` +
+    htmlTablazat([
+      ["Szolgáltatás", f.szolgaltatasNev],
+      ["Időpont", `${nap}, ${f.kezdes}–${f.vege}`],
+    ]) +
+    `<p style="margin-top:16px">Elnézést kérünk a kellemetlenségért! Új időpontot online vagy telefonon (${html(szalon.telefon)}) foglalhatsz.</p>` +
+    `<p>Üdvözlettel:<br>${html(szalon.nev)}</p>`;
+  return {
+    targy: `Lemondott időpont – ${nap.replace(/^\d{4}\. /, "")} ${f.kezdes}`,
+    szoveg,
+    html: htmlKeret("Le kellett mondanunk az időpontodat", torzs),
+  };
+}
+
+// 5. A VENDÉGNEK: visszaigazolás, hogy a lemondó linkkel sikeresen lemondta a foglalást
+export function vendegLemondasVisszaigazolas(f: LemondottFoglalas, szalon: LevelSzalon): Level {
+  const nap = formazDatum(f.datum, { year: "numeric", month: "long", day: "numeric", weekday: "long" });
+  const szoveg = [
+    `Kedves ${f.nev}!`,
+    "",
+    `A foglalásodat lemondtuk: ${f.szolgaltatasNev}, ${nap}, ${f.kezdes}–${f.vege}.`,
+    "Ha ez tévedés volt, foglalj új időpontot, vagy hívj minket.",
+    "",
+    `Telefon: ${szalon.telefon}`,
+    "",
+    "Üdvözlettel:",
+    szalon.nev,
+  ].join("\n");
+  const torzs =
+    `<p>Kedves ${html(f.nev)}!</p>` +
+    `<p>A foglalásodat lemondtuk:</p>` +
+    htmlTablazat([
+      ["Szolgáltatás", f.szolgaltatasNev],
+      ["Időpont", `${nap}, ${f.kezdes}–${f.vege}`],
+    ]) +
+    `<p style="margin-top:16px">Ha ez tévedés volt, foglalj új időpontot, vagy hívj minket: ${html(szalon.telefon)}.</p>` +
+    `<p>Üdvözlettel:<br>${html(szalon.nev)}</p>`;
+  return {
+    targy: `Lemondás visszaigazolása – ${nap.replace(/^\d{4}\. /, "")} ${f.kezdes}`,
+    szoveg,
+    html: htmlKeret("Lemondtuk a foglalásodat", torzs),
+  };
+}
+
+// 6. A VENDÉGNEK: emlékeztető a foglalás előtti napon
+export function vendegEmlekezteto(
+  f: { datum: string; kezdes: string; vege: string; szolgaltatasNev: string; nev: string },
+  szalon: LevelSzalon
+): Level {
+  const nap = formazDatum(f.datum, { month: "long", day: "numeric", weekday: "long" });
+  const sorok: [string, string][] = [
+    ["Szolgáltatás", f.szolgaltatasNev],
+    ["Időpont", `holnap (${nap}), ${f.kezdes}–${f.vege}`],
+    ["Cím", szalon.cim],
+    ["Telefon", szalon.telefon],
+  ];
+  const szoveg = [
+    `Kedves ${f.nev}!`,
+    "",
+    "Emlékeztetünk a holnapi időpontodra:",
+    "",
+    ...sorok.map(([c, e]) => `${c}: ${e}`),
+    `Útvonal: ${terkepLink(szalon.cim)}`,
+    "",
+    "Ha mégsem tudsz jönni, kérlek, minél előbb jelezd telefonon.",
+    "",
+    "Szeretettel várunk!",
+    szalon.nev,
+  ].join("\n");
+  const torzs =
+    `<p>Kedves ${html(f.nev)}!</p><p>Emlékeztetünk a holnapi időpontodra:</p>` +
+    htmlTablazat(sorok) +
+    `<p><a href="${html(terkepLink(szalon.cim))}" style="color:#be123c">Útvonaltervezés a szalonhoz</a></p>` +
+    `<p style="margin-top:16px">Ha mégsem tudsz jönni, kérlek, minél előbb jelezd telefonon.</p>` +
+    `<p>Szeretettel várunk!<br>${html(szalon.nev)}</p>`;
+  return {
+    targy: `Emlékeztető: holnap ${f.kezdes} – ${szalon.nev}`,
+    szoveg,
+    html: htmlKeret("Holnap várunk!", torzs),
   };
 }

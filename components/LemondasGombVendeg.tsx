@@ -2,6 +2,7 @@
 // A vendég lemondó oldalán az "Igen, lemondom" gomb. A lemondást a szerver végzi (vendegLemondas).
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { vendegLemondas } from "@/app/lemondas/actions";
 
 export default function LemondasGombVendeg({ kod }: { kod: string }) {
@@ -18,7 +19,7 @@ export default function LemondasGombVendeg({ kod }: { kod: string }) {
   }
 
   return (
-    <div className="mt-6">
+    <div className="mt-6 flex flex-wrap items-center gap-3">
       <button
         type="button"
         onClick={kattintas}
@@ -27,7 +28,14 @@ export default function LemondasGombVendeg({ kod }: { kod: string }) {
       >
         {folyamatban ? "Lemondás…" : "Igen, lemondom"}
       </button>
-      {hiba && <p className="mt-3 text-sm text-rose-700">{hiba}</p>}
+      <Link href="/" className="rounded-full px-5 py-2.5 text-sm font-medium text-stone-700 ring-1 ring-stone-300 hover:ring-stone-400">
+        Nem, megtartom
+      </Link>
+      {hiba && (
+        <p role="alert" className="w-full text-sm text-rose-700">
+          {hiba}
+        </p>
+      )}
     </div>
   );
 }

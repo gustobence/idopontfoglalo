@@ -49,7 +49,7 @@ test("vendég levél: linkkel a lemondó link és a határidő szerepel, link n�
   assert.ok(vele.html.includes(`href="${link}"`));
   const nelkule = vendegVisszaigazolas(foglalas, szalon, null);
   assert.doesNotMatch(nelkule.szoveg, /lemondas\//);
-  assert.doesNotMatch(nelkule.html, /<a /);
+  assert.doesNotMatch(nelkule.html, /lemondas\//); // (útvonaltervező link van, lemondó nincs)
 });
 
 test("szalon lemondás-értesítő: időpont és vendég, egysoros tárgy", () => {

@@ -24,6 +24,24 @@ export const adatkezelo = {
 export const FOGLALAS_MEGORZES_NAP = 365;
 export const FOGLALAS_MEGORZES = "1 év";
 
+// A tárhely a TARHELY változóból ("vercel" vagy "netlify"; ha üres: vercel) – így tárhelyváltáskor
+// nem kell a kódhoz nyúlni, csak a beállítást átírni (és újra buildelni).
+function tarhely() {
+  return process.env.TARHELY?.trim().toLowerCase() === "netlify"
+    ? {
+        nev: "Netlify, Inc. (tárhely)",
+        feladat: "a weboldal futtatása",
+        hol: "amerikai cég",
+        web: "https://www.netlify.com/privacy/",
+      }
+    : {
+        nev: "Vercel Inc. (tárhely)",
+        feladat: "a weboldal futtatása",
+        hol: "amerikai cég",
+        web: "https://vercel.com/legal/privacy-policy",
+      };
+}
+
 // Adatfeldolgozók: akik a szalon megbízásából technikailag kezelik az adatokat.
 // ⚠ Élesítés előtt ellenőrizni: a tárhely (ha nem a Vercel lesz) és a szolgáltatók aktuális adatai.
 export const adatfeldolgozok: { nev: string; feladat: string; hol: string; web: string }[] = [
@@ -33,12 +51,7 @@ export const adatfeldolgozok: { nev: string; feladat: string; hol: string; web: 
     hol: "a szerverek az EU-ban (Frankfurt) vannak; a cég amerikai",
     web: "https://neon.com/privacy-policy",
   },
-  {
-    nev: "Vercel Inc. (tárhely)",
-    feladat: "a weboldal futtatása",
-    hol: "amerikai cég",
-    web: "https://vercel.com/legal/privacy-policy",
-  },
+  tarhely(),
   {
     nev: "Brevo (Sendinblue SAS, Franciaország)",
     feladat: "a visszaigazoló és értesítő e-mailek kiküldése",

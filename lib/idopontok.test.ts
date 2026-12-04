@@ -48,16 +48,17 @@ test("múltbeli napra nincs szabad időpont", () => {
   assert.deepEqual(szabadIdopontok(bemenet({ most: { datum: "2026-11-20", perc: 0 } })), []);
 });
 
-test("üres napon nyitástól az utolsó befejezhető időpontig kínál", () => {
+test("üres napon nyitástól a zárás időpontjáig kínál (az utolsó kezdés = zárás)", () => {
   const idopontok = szabadIdopontok(bemenet({}));
   assert.equal(idopontok[0], "09:00");
-  assert.equal(idopontok.at(-1), "16:00"); // 16:00 + 60 perc = 17:00, pont zárás
-  assert.equal(idopontok.length, 15);
+  assert.equal(idopontok.at(-1), "17:00"); // 17:00-kor zár, de akkor még el lehet kezdeni
+  assert.equal(idopontok.length, 17);
 });
 
-test("hosszabb szolgáltatásnál korábban van az utolsó időpont", () => {
+test("hosszú szolgáltatás is kezdhető záráskor (záráson túl tarthat)", () => {
   const idopontok = szabadIdopontok(bemenet({ idotartamPerc: 120 }));
-  assert.equal(idopontok.at(-1), "15:00"); // 15:00 + 120 perc = 17:00
+  assert.equal(idopontok.at(-1), "17:00"); // 17:00 + 120 perc = 19:00
+  assert.ok(!idopontok.includes("17:30"), "zárás után már nem lehet kezdeni");
 });
 
 test("meglévő foglalással ütköző időpontokat kihagyja", () => {
@@ -76,7 +77,7 @@ test("másik napon lévő foglalás nem számít", () => {
   const idopontok = szabadIdopontok(
     bemenet({ foglalasok: [{ datum: "2026-11-17", kezdes: "10:00", idotartamPerc: 90 }] })
   );
-  assert.equal(idopontok.length, 15);
+  assert.equal(idopontok.length, 17); // mint az üres napon
 });
 
 test("ma csak a minimális előrefoglalási idő utáni időpontok jönnek", () => {

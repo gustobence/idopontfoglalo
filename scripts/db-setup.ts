@@ -81,6 +81,10 @@ try {
   if (letezik) {
     await admin.unsafe(`ALTER ROLE ${APP_FELHASZNALO} WITH LOGIN PASSWORD '${jelszo}'`);
     kiir(`✅ A ${APP_FELHASZNALO} felhasználó már létezett – új jelszót kapott.`);
+    kiir(
+      `⚠️  FIGYELEM: ha ezt az adatbázist a tárhelyen (Vercel / Netlify) is használod, ott is frissítsd a\n` +
+        `   DATABASE_URL-t a .env.local-ban lévő újra – különben az élő oldal nem éri el az adatbázist!`
+    );
   } else {
     await admin.unsafe(`CREATE ROLE ${APP_FELHASZNALO} WITH LOGIN PASSWORD '${jelszo}'`);
     kiir(`✅ A ${APP_FELHASZNALO} felhasználó létrehozva.`);
@@ -95,6 +99,8 @@ try {
     REVOKE UPDATE, TRUNCATE ON letiltasok FROM ${APP_FELHASZNALO};
     GRANT SELECT, INSERT, UPDATE ON bizonylatok TO ${APP_FELHASZNALO};
     REVOKE DELETE, TRUNCATE ON bizonylatok FROM ${APP_FELHASZNALO};
+    GRANT SELECT, INSERT, DELETE ON foglalasi_probak TO ${APP_FELHASZNALO};
+    REVOKE UPDATE, TRUNCATE ON foglalasi_probak FROM ${APP_FELHASZNALO};
   `);
 
   // --- 3. Jogosultságok ellenőrzése ---

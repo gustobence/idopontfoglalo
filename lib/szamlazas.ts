@@ -34,6 +34,15 @@ export function szamlazasUzem(): SzamlazasUzem {
   return "ismeretlen";
 }
 
+// A bizonylat azonosítója a Számlázz.hu-ban (rendelésszám / hívásazonosító), pl. "FOGLALAS-42".
+// Ez alapján szűri ki a Számlázz.hu az ismétlést. Ha egyszer újra kellene építeni az adatbázist
+// (a sorszámozás 1-től újraindul), állíts be új előtagot (SZAMLAZZ_AZONOSITO_ELOTAG, pl. "FOGL2"),
+// különben az új foglalások a régiek azonosítóját kapnák, és a Számlázz.hu elutasítaná őket.
+export function bizonylatAzonosito(foglalasId: number): string {
+  const elotag = (process.env.SZAMLAZZ_AZONOSITO_ELOTAG || "FOGLALAS").trim().replace(/[^A-Za-z0-9_-]/g, "");
+  return `${elotag || "FOGLALAS"}-${foglalasId}`;
+}
+
 // Csak akkor számlázunk, ha van kulcs ÉS tudjuk, melyik fiókhoz tartozik
 export function szamlazasBeallitva(): boolean {
   const uzem = szamlazasUzem();
@@ -61,7 +70,7 @@ async function kuldes(
     }
     return { bizonytalan: false, valasz, torzs };
   } catch (hiba) {
-    console.error("Számlázz.hu hívás sikertelen:", hiba);
+    console.error("Számlázz.hu hívás sikertelen:", hiba instanceof Error ? hiba.name : "ismeretlen");
     return { bizonytalan: true, uzenet: "Nem érkezett válasz a Számlázz.hu-tól (időtúllépés vagy hálózati hiba)." };
   }
 }
@@ -84,7 +93,7 @@ export async function bizonylatKiallitas(
   const adatok = {
     agentKulcs,
     // Ez köti össze a bizonylatot a foglalással – a Számlázz.hu ez alapján szűri ki az ismétlést
-    azonosito: `FOGLALAS-${f.id}`,
+    azonosito: bizonylatAzonosito(f.id),
     megnevezes: tetelNev(f.szolgaltatasNev),
     osszegFt,
     fizmod,

@@ -61,7 +61,8 @@ CREATE INDEX IF NOT EXISTS belepesi_probak_ip_idopont_idx ON belepesi_probak (ip
 -- Ezekre az időkre a vendég nem foglalhat. Egy sor egy folyamatos időszak:
 -- pl. "2026-12-24 00:00 – 2026-12-27 00:00" (egész napok) vagy "2026-12-10 14:00 – 16:00".
 -- Az "ok" csak az adminnak látszik, a vendégnek soha.
--- ==============================================================CREATE TABLE IF NOT EXISTS letiltasok (
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS letiltasok (
   id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   idoszak    tstzrange NOT NULL CHECK (NOT isempty(idoszak)),
   ok         text NOT NULL DEFAULT '' CHECK (char_length(ok) <= 100),
@@ -70,7 +71,8 @@ CREATE INDEX IF NOT EXISTS belepesi_probak_ip_idopont_idx ON belepesi_probak (ip
 
 CREATE INDEX IF NOT EXISTS letiltasok_idoszak_idx ON letiltasok USING gist (idoszak);
 
-=======
+
+-- =====================================================================
 -- Számlázás (2. bővítés). Meglévő adatbázisnál ugyanez: db/migracio-02-szamlazas.sql
 -- =====================================================================
 
@@ -92,13 +94,31 @@ CREATE TABLE IF NOT EXISTS bizonylatok (
   fizmod        text    NOT NULL CHECK (fizmod IN ('keszpenz', 'atutalas')),
   osszeg_ft     integer NOT NULL CHECK (osszeg_ft > 0),
 
-  -- 'folyamatban': épp hívjuk a Számlázz.hu-t   'kesz': elkészült   'hiba': nem sikerült
-  statusz       text NOT NULL DEFAULT 'folyamatban' CHECK (statusz IN ('folyamatban', 'kesz', 'hiba')),
+  -- 'folyamatban': épp hívjuk a Számlázz.hu-t   'kesz': elkészült   'hiba': biztosan nem sikerült
+  -- 'bizonytalan': nem tudjuk, elkészült-e (pl. időtúllépés) – az admin a Számlázz.hu-ban ellenőrzi
+  statusz       text NOT NULL DEFAULT 'folyamatban'
+                CONSTRAINT bizonylatok_statusz_check CHECK (statusz IN ('folyamatban', 'kesz', 'hiba', 'bizonytalan')),
   bizonylatszam text,          -- a Számlázz.hu adja, pl. "E-ABC-2026-12"
   uzenet        text,          -- hibaüzenet, vagy figyelmeztetés (pl. "a nyugta e-mailje nem ment ki")
   letrehozva    timestamptz NOT NULL DEFAULT now(),
   frissitve     timestamptz NOT NULL DEFAULT now()
 );
+
+
+-- =====================================================================
+-- Élesítés előtti bővítés. Meglévő adatbázisnál ugyanez: db/migracio-07-elesites-elott.sql
+-- =====================================================================
+
+-- A nyilvános foglalás korlátozása IP-címenként (visszaélés ellen). Az IP-cím 1 nap után törlődik.
+CREATE TABLE IF NOT EXISTS foglalasi_probak (
+  id      bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  ip      text NOT NULL CHECK (char_length(ip) <= 100),
+  idopont timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS foglalasi_probak_ip_idopont_idx ON foglalasi_probak (ip, idopont);
+
+-- A foglalás előtti napi emlékeztető levél ne menjen ki kétszer
+ALTER TABLE foglalasok ADD COLUMN IF NOT EXISTS emlekezteto_kuldve boolean NOT NULL DEFAULT false;
 
 
 -- =====================================================================
@@ -118,6 +138,7 @@ CREATE TABLE IF NOT EXISTS bizonylatok (
 -- (Egy letiltást az admin törölhet – ez nem könyvelési adat, nem kell megőrizni.)
 -- GRANT SELECT, INSERT, UPDATE ON bizonylatok TO foglalo_app;
 -- (DELETE nincs: egy bizonylat nyoma soha nem tűnhet el.)
+-- GRANT SELECT, INSERT, DELETE ON foglalasi_probak TO foglalo_app;
 
 
 -- =====================================================================
