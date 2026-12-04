@@ -77,3 +77,14 @@ export async function lemondasErtesites(f: LemondottFoglalas): Promise<void> {
     console.error("E-mail (lemondás értesítő) küldése sikertelen:", hiba);
   }
 }
+
+// Csak a vendégnek szóló visszaigazolás (az adminban felvitt foglalásnál: a szalon maga vitte fel,
+// neki nem kell értesítő). Ez sem dob hibát.
+export async function vendegVisszaigazolasKuldese(f: LevelFoglalas, lemondasLink: string | null): Promise<void> {
+  if (!emailBeallitva() || !f.email) return;
+  try {
+    await kuldes(f.email, vendegVisszaigazolas(f, szalon, lemondasLink, LEMONDAS_HATARIDO_ORA), szalonCim!);
+  } catch (hiba) {
+    console.error("E-mail (vendég visszaigazolás, admin foglalás) küldése sikertelen:", hiba);
+  }
+}

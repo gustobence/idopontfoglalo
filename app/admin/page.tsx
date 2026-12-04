@@ -86,9 +86,16 @@ async function AdminTartalom({ searchParams }: Props) {
         )}
 
         {/* Nézetváltó */}
-        <nav className="mt-6 flex gap-2 text-sm">
+        <nav className="mt-6 flex flex-wrap items-center gap-2 text-sm">
           <NezetLink aktiv={nezet === "kozelgo"} href="/admin" cim="Közelgő" />
           <NezetLink aktiv={nezet === "korabbi"} href="/admin?nezet=korabbi" cim="Korábbiak (60 nap)" />
+          {/* telefonon / Messengeren kapott foglalás felvitele */}
+          <Link
+            href="/admin/uj-foglalas"
+            className="rounded-full bg-rose-600 px-4 py-2 font-medium text-white hover:bg-rose-700 sm:ml-auto"
+          >
+            + Új foglalás
+          </Link>
         </nav>
 
         {/* Foglalások napok szerint */}
@@ -154,9 +161,14 @@ function FoglalasKartya({ f, lemondhato }: { f: AdminFoglalas; lemondhato: boole
         <a href={`tel:${f.telefon.replace(/[\s\-()/]/g, "")}`} className="text-rose-700 hover:underline">
           {f.telefon}
         </a>
-        <a href={`mailto:${f.email}`} className="truncate text-rose-700 hover:underline">
-          {f.email}
-        </a>
+        {/* az adminban felvitt foglalásnál az e-mail hiányozhat */}
+        {f.email ? (
+          <a href={`mailto:${f.email}`} className="truncate text-rose-700 hover:underline">
+            {f.email}
+          </a>
+        ) : (
+          <span className="text-stone-400">nincs e-mail</span>
+        )}
       </div>
       {f.megjegyzes && (
         <p className="mt-3 rounded-xl bg-stone-50 px-3 py-2 text-sm text-stone-600">„{f.megjegyzes}”</p>

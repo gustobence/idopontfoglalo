@@ -40,6 +40,9 @@ A szalon adatai még **tesztadatok** (`lib/salon.ts`), a valódiak később ker�
   a DB-ben csak a kód SHA-256 lenyomata (`lemondo_kod_hash`, `db/migracio-04-lemondas.sql`). Lemondani a kezdés előtt
   legalább 24 órával lehet (`LEMONDAS_HATARIDO_ORA`, az SQL ellenőrzi), gombnyomásra (a link megnyitása nem mond le).
   A link alapja az `OLDAL_URL` (nem a kérés fejléce). A szalon e-mailt kap a lemondásról.
+- Admin foglalásfelvitel (telefon/Messenger): `/admin/uj-foglalas`, külön action (`app/admin/uj-foglalas/actions.ts`),
+  nincs "2 órával előre" szabály, az e-mail nem kötelező (`''`, `db/migracio-05-email-nem-kotelezo.sql`); ha van e-mail,
+  a vendég visszaigazolást kap lemondó linkkel. Számlázás beolvasztásakor: e-mail nélküli foglalásra is működjön.
 - Adatkezelési tájékoztató: `/adatkezeles`, adatok: `lib/adatkezeles.ts`, az adatkezelő `ADATKEZELO_*` a `.env.local`-ban.
   A foglalások 1 év utáni törlését a tájékoztató ígéri, de még NINCS megépítve.
 - Hátra van: adatkezelési tájékoztató, élesítés (saját domaines feladó + Brevo domain-hitelesítés).

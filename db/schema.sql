@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS foglalasok (
 
   nev              text NOT NULL CHECK (char_length(nev) BETWEEN 2 AND 100),
   telefon          text NOT NULL CHECK (char_length(telefon) BETWEEN 9 AND 20),
-  email            text NOT NULL CHECK (char_length(email) BETWEEN 3 AND 254),
+  -- '' = nincs megadva (az adminban felvitt telefonos foglalásnál lehet ilyen)
+  email            text NOT NULL CHECK (email = '' OR char_length(email) BETWEEN 3 AND 254),
   megjegyzes       text NOT NULL DEFAULT '' CHECK (char_length(megjegyzes) <= 500),
 
   statusz          text NOT NULL DEFAULT 'aktiv' CHECK (statusz IN ('aktiv', 'lemondva')),

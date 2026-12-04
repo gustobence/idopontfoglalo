@@ -44,3 +44,12 @@ export function ellenorizAdatok(adatok: FoglalasiAdatok): Hibak {
 
   return hibak;
 }
+
+// Az ADMINBAN felvitt (telefonos, Messenger-es) foglalás ellenőrzése: ugyanazok a szabályok,
+// de az e-mail-cím nem kötelező (ha meg van adva, érvényesnek kell lennie),
+// és adatkezelési pipa sincs (azt a szalon szóban / a visszaigazoló levélben intézi).
+export function ellenorizAdminAdatok(adatok: Omit<FoglalasiAdatok, "hozzajarulas">): Hibak {
+  const hibak = ellenorizAdatok({ ...adatok, hozzajarulas: true });
+  if (adatok.email.trim() === "") delete hibak.email;
+  return hibak;
+}

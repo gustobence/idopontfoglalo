@@ -2,7 +2,15 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ellenorizAdatok, type FoglalasiAdatok } from "./validacio.ts";
+import { ellenorizAdatok, ellenorizAdminAdatok, type FoglalasiAdatok } from "./validacio.ts";
+
+test("admin foglalás: az e-mail elhagyható, de ha megadják, érvényes kell legyen; pipa nem kell", () => {
+  const alap = { nev: "Teszt Elek", telefon: "+36 30 000 0000", email: "", megjegyzes: "" };
+  assert.deepEqual(ellenorizAdminAdatok(alap), {});
+  assert.ok(ellenorizAdminAdatok({ ...alap, email: "nem-email" }).email);
+  assert.ok(ellenorizAdminAdatok({ ...alap, telefon: "12" }).telefon);
+  assert.ok(ellenorizAdminAdatok({ ...alap, nev: "" }).nev);
+});
 
 // Egy hibátlan kitöltés – a tesztek ebből rontanak el egy-egy mezőt
 const jo: FoglalasiAdatok = {
