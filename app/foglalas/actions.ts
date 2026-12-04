@@ -16,6 +16,8 @@ import { szabadIdopontok, budapestiMost, napHozzaad } from "@/lib/idopontok";
 import { ellenorizAdatok, type FoglalasiAdatok, type Hibak } from "@/lib/validacio";
 import { aktualisFoglalasok, vanAdatbazis } from "@/lib/foglalasok";
 import { foglalasMentese } from "@/lib/adatbazis";
+import { foglalasiLevelek } from "@/lib/email";
+import { after } from "next/server";
 
 export type FoglalasEredmeny =
   | { ok: true; tesztuzem: boolean }
@@ -125,6 +127,25 @@ export async function foglalasLetrehozasa(bemenet: unknown): Promise<FoglalasEre
         uzenet: "Ezt az időpontot közben valaki más lefoglalta. Kérlek, válassz egy másikat.",
       };
     }
+
+    // 7. E-mailek (értesítő a szalonnak, visszaigazolás a vendégnek) – CSAK sikeres mentés után.
+    //    Az after() miatt a vendégnek nem kell megvárnia a levélküldést: a visszaigazoló oldal
+    //    azonnal megjelenik, a levelek közvetlenül utána mennek ki. Ha a küldés nem sikerül,
+    //    a foglalás attól még érvényes (a hibát a szerver naplójába írjuk).
+    const levelAdatok = {
+      szolgaltatasNev: osszes.nev,
+      arMin: osszes.arMin,
+      arMax: osszes.arMax,
+      datum: b.datum,
+      kezdes: b.ido,
+      idotartamPerc: osszes.idotartamPerc,
+      nev: adatok.nev.trim(),
+      telefon: adatok.telefon.trim(),
+      email: adatok.email.trim(),
+      megjegyzes: adatok.megjegyzes.trim(),
+    };
+    after(() => foglalasiLevelek(levelAdatok));
+
     return { ok: true, tesztuzem: false };
   } catch (hiba) {
     // A részleteket a szerver naplójába írjuk, a vendégnek csak általános üzenetet mutatunk

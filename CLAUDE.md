@@ -33,7 +33,10 @@ A szalon adatai még **tesztadatok** (`lib/salon.ts`), a valódiak később ker�
   (`ADMIN_JELSZO_HASH`) és a sütialáíró kulcs (`MUNKAMENET_TITOK`) van – beállítás: `npm run admin:jelszo`.
   Minden admin Server Action elején újra ellenőrizni kell a bejelentkezést. A sütit mindig elsőként olvasd
   (különben a build statikusra "süti" az oldalt).
-- Hátra van: időszakok letiltása, e-mail-értesítés, adatkezelési tájékoztató, élesítés.
+- E-mail-értesítés (`feature/email-ertesites`): Brevo API (`lib/email.ts`), szövegek: `lib/emailSablonok.ts`.
+  Sikeres mentés után `after()`-ben megy ki (szalon értesítő + vendég visszaigazolás); hiba esetén a foglalás érvényes marad.
+  Beállítás: `BREVO_API_KULCS`, `EMAIL_FELADO`, `EMAIL_SZALON_ERTESITES` – ha bármelyik hiányzik, nincs levél.
+- Hátra van: adatkezelési tájékoztató, élesítés (saját domaines feladó + Brevo domain-hitelesítés).
 
 ## Parancsok
 
