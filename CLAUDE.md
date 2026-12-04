@@ -40,6 +40,8 @@ A szalon adatai még **tesztadatok** (`lib/salon.ts`), a valódiak később ker�
   a DB-ben csak a kód SHA-256 lenyomata (`lemondo_kod_hash`, `db/migracio-04-lemondas.sql`). Lemondani a kezdés előtt
   legalább 24 órával lehet (`LEMONDAS_HATARIDO_ORA`, az SQL ellenőrzi), gombnyomásra (a link megnyitása nem mond le).
   A link alapja az `OLDAL_URL` (nem a kérés fejléce). A szalon e-mailt kap a lemondásról.
+- Adatkezelési tájékoztató: `/adatkezeles`, adatok: `lib/adatkezeles.ts`, az adatkezelő `ADATKEZELO_*` a `.env.local`-ban.
+  A foglalások 1 év utáni törlését a tájékoztató ígéri, de még NINCS megépítve.
 - Hátra van: adatkezelési tájékoztató, élesítés (saját domaines feladó + Brevo domain-hitelesítés).
 
 ## Parancsok

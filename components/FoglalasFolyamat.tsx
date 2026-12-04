@@ -446,8 +446,12 @@ export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }
                     className="mt-0.5 h-4 w-4 accent-rose-600"
                   />
                   <span>
-                    Elolvastam és elfogadom az adatkezelési tájékoztatót.{" "}
-                    <span className="text-stone-400">(A tájékoztató élesítés előtt készül el.)</span>
+                    Elolvastam és elfogadom az{" "}
+                    {/* új fülön nyílik, hogy a kitöltött űrlap ne vesszen el */}
+                    <a href="/adatkezeles" target="_blank" className="text-rose-700 underline">
+                      adatkezelési tájékoztatót
+                    </a>
+                    .
                   </span>
                 </label>
                 {hibak.hozzajarulas && <p className="mt-1 text-sm text-rose-600">{hibak.hozzajarulas}</p>}

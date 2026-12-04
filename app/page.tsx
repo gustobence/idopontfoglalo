@@ -1,6 +1,7 @@
 // A kezdőlap. Ez egy Server Component: a szerveren készül el HTML-lé.
 // Az interaktív részek (kattintás, idő, görgetés) külön, "use client" komponensekben vannak
 // a components/ mappában – így csak azok futnak a böngészőben, amiknek muszáj.
+import Link from "next/link";
 import { szalon } from "@/lib/salon";
 import Megjelenes from "@/components/Megjelenes";
 import SzolgaltatasValaszto from "@/components/SzolgaltatasValaszto";
@@ -124,7 +125,10 @@ export default function Home() {
       </main>
 
       <footer className="border-t border-stone-200 px-4 py-6 text-center text-sm text-stone-500">
-        © {szalon.nev}
+        © {szalon.nev} ·{" "}
+        <Link href="/adatkezeles" className="hover:text-rose-600">
+          Adatkezelési tájékoztató
+        </Link>
       </footer>
     </>
   );
