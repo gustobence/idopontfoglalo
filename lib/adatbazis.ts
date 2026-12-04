@@ -265,3 +265,24 @@ export async function foglalasLemondasaKoddal(kodHash: string, hataridoOra: numb
   `;
   return sor ? vendegFoglalasbol(sor) : null;
 }
+
+// --- Adattakarékosság: a régi foglalások személyes adatainak törlése ---
+// Az adatkezelési tájékoztató szerint a foglalt időpont után `megorzesNap` nappal a vendég
+// személyes adatait töröljük. A sort nem töröljük ki teljesen (a szolgáltatás, az időpont és az ár
+// megmarad statisztikának), csak a személyes adatokat írjuk felül ("anonimizálás").
+// A nev/telefon oszlopra hosszkorlát van (2–100, 9–20 karakter): a "(törölve)" mindkettőnek megfelel.
+// Visszatérési érték: hány foglalást anonimizáltunk most.
+export const TOROLT_JELOLES = "(törölve)";
+
+export async function regiFoglalasokAnonimizalasa(megorzesNap: number): Promise<number> {
+  if (!sql) throw new Error("Nincs adatbázis beállítva");
+  const sorok = await sql`
+    UPDATE foglalasok
+    SET nev = ${TOROLT_JELOLES}, telefon = ${TOROLT_JELOLES}, email = '', megjegyzes = '',
+        lemondo_kod_hash = NULL
+    WHERE upper(idoszak) < now() - make_interval(days => ${megorzesNap}::int)
+      AND nev <> ${TOROLT_JELOLES}
+    RETURNING id
+  `;
+  return sorok.length;
+}

@@ -44,7 +44,9 @@ A szalon adatai még **tesztadatok** (`lib/salon.ts`), a valódiak később ker�
   nincs "2 órával előre" szabály, az e-mail nem kötelező (`''`, `db/migracio-05-email-nem-kotelezo.sql`); ha van e-mail,
   a vendég visszaigazolást kap lemondó linkkel. Számlázás beolvasztásakor: e-mail nélküli foglalásra is működjön.
 - Adatkezelési tájékoztató: `/adatkezeles`, adatok: `lib/adatkezeles.ts`, az adatkezelő `ADATKEZELO_*` a `.env.local`-ban.
-  A foglalások 1 év utáni törlését a tájékoztató ígéri, de még NINCS megépítve.
+- Automatikus törlés (`feature/adat-torles`): admin-megnyitáskor a foglalt időpont után `FOGLALAS_MEGORZES_NAP` (365)
+  nappal a név/telefon "(törölve)", az e-mail/megjegyzés üres lesz (`regiFoglalasokAnonimizalasa`). A sor megmarad.
+  Számlázás beolvasztásakor: a számlázási cím oszlopait (szamla_irsz/telepules/cim) is törölni kell-e – dönteni.
 - Hátra van: adatkezelési tájékoztató, élesítés (saját domaines feladó + Brevo domain-hitelesítés).
 
 ## Parancsok

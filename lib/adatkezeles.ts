@@ -18,7 +18,10 @@ export const adatkezelo = {
   adoszam: process.env.ADATKEZELO_ADOSZAM || "",
 };
 
-// Meddig őrizzük meg a foglalások adatait (a foglalás időpontja után)
+// Meddig őrizzük meg a foglalások személyes adatait (a foglalt időpont után).
+// A program ennyi nap után automatikusan törli őket (lib/adatbazis.ts: regiFoglalasokAnonimizalasa).
+// A kettőt együtt módosítsd!
+export const FOGLALAS_MEGORZES_NAP = 365;
 export const FOGLALAS_MEGORZES = "1 év";
 
 // Adatfeldolgozók: akik a szalon megbízásából technikailag kezelik az adatokat.

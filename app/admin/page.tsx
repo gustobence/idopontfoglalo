@@ -7,7 +7,8 @@ import { connection } from "next/server";
 import { szalon, formazAr } from "@/lib/salon";
 import { budapestiMost, formazDatum, napHozzaad } from "@/lib/idopontok";
 import { adminKell } from "@/lib/auth";
-import { vanAdatbazis, adminFoglalasok, type AdminFoglalas } from "@/lib/adatbazis";
+import { vanAdatbazis, adminFoglalasok, regiFoglalasokAnonimizalasa, type AdminFoglalas } from "@/lib/adatbazis";
+import { FOGLALAS_MEGORZES_NAP } from "@/lib/adatkezeles";
 import { kilepes } from "./actions";
 import LemondasGomb from "@/components/admin/LemondasGomb";
 
@@ -37,12 +38,24 @@ async function AdminTartalom({ searchParams }: Props) {
   const ma = budapestiMost().datum;
   const holnap = napHozzaad(ma, 1);
 
-  // 2. Adatok
+  // 2. Adattakarékosság: a megőrzési időn túli foglalások személyes adatainak törlése.
+  //    Minden admin-megnyitáskor lefut (gyors, és ha nincs mit törölni, nem csinál semmit).
+  //    Ha hibára fut, az admin attól még működjön – csak naplózzuk.
+  if (vanAdatbazis) {
+    try {
+      const db = await regiFoglalasokAnonimizalasa(FOGLALAS_MEGORZES_NAP);
+      if (db > 0) console.info(`${db} régi foglalás személyes adatai törölve.`);
+    } catch (hiba) {
+      console.error("A régi foglalások adatainak törlése sikertelen:", hiba);
+    }
+  }
+
+  // 3. Adatok
   const foglalasok = vanAdatbazis ? await adminFoglalasok(nezet) : [];
   const aktivak = foglalasok.filter((f) => f.statusz === "aktiv");
   const maiAktiv = aktivak.filter((f) => f.datum === ma).length;
 
-  // 3. Napok szerinti csoportosítás (a sorrend megmarad)
+  // 4. Napok szerinti csoportosítás (a sorrend megmarad)
   const napok = new Map<string, AdminFoglalas[]>();
   for (const f of foglalasok) {
     napok.set(f.datum, [...(napok.get(f.datum) ?? []), f]);
