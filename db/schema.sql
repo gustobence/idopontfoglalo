@@ -26,6 +26,9 @@ CREATE TABLE IF NOT EXISTS foglalasok (
   statusz          text NOT NULL DEFAULT 'aktiv' CHECK (statusz IN ('aktiv', 'lemondva')),
   letrehozva       timestamptz NOT NULL DEFAULT now(),
 
+  -- A vendég lemondó linkjének lenyomata (SHA-256). A kód maga csak a vendég levelében van.
+  lemondo_kod_hash text UNIQUE,
+
   -- ⭐ A DUPLA FOGLALÁS TILTÁSA ⭐
   -- Két AKTÍV foglalás időszaka nem fedheti át egymást (&& = "átfedi").
   -- Ez a UNIQUE "nagytestvére": nem az egyező értéket tiltja, hanem az átfedést.

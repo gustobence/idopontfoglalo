@@ -18,6 +18,7 @@ import { aktualisFoglalasok, vanAdatbazis } from "@/lib/foglalasok";
 import { foglalasMentese } from "@/lib/adatbazis";
 import { foglalasiLevelek } from "@/lib/email";
 import { after } from "next/server";
+import { ujLemondoKod, lemondasLink } from "@/lib/lemondoKod";
 
 export type FoglalasEredmeny =
   | { ok: true; tesztuzem: boolean }
@@ -101,6 +102,9 @@ export async function foglalasLetrehozasa(bemenet: unknown): Promise<FoglalasEre
 
   // 6. Mentés. Ha két vendég egyszerre foglalná ugyanazt, a 4. lépésen mindkettő átjuthat –
   //    ezt végül az adatbázis átfedés-tiltása dönti el: csak az egyik mentés sikerül.
+  // A vendég titkos lemondó kódja: a lenyomat az adatbázisba, maga a kód csak a vendég levelébe kerül
+  const lemondoKod = ujLemondoKod();
+
   try {
     const mentes = await foglalasMentese({
       szolgaltatasId: szolgaltatas.id,
@@ -118,6 +122,7 @@ export async function foglalasLetrehozasa(bemenet: unknown): Promise<FoglalasEre
       telefon: adatok.telefon.trim(),
       email: adatok.email.trim(),
       megjegyzes: adatok.megjegyzes.trim(),
+      lemondoKodHash: lemondoKod.hash,
     });
 
     if (mentes.eredmeny === "utkozes") {
@@ -144,7 +149,9 @@ export async function foglalasLetrehozasa(bemenet: unknown): Promise<FoglalasEre
       email: adatok.email.trim(),
       megjegyzes: adatok.megjegyzes.trim(),
     };
-    after(() => foglalasiLevelek(levelAdatok));
+    // A lemondó link (ha az OLDAL_URL nincs beállítva, a levélben nem lesz link)
+    const link = lemondasLink(process.env.OLDAL_URL, lemondoKod.kod);
+    after(() => foglalasiLevelek(levelAdatok, link));
 
     return { ok: true, tesztuzem: false };
   } catch (hiba) {

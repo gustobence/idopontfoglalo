@@ -19,7 +19,7 @@ E-mail-értesítés a szalonnak az új foglalásról, visszaigazoló e-mail a ve
 
 Admin (jelszóval védve): foglalások napi listája, lemondás, időszakok letiltása, nyitvatartás és szolgáltatások módosítása.
 
-Szándékosan kimarad az első verzióból: online fizetés, vendég általi online lemondás, SMS, több munkatárs.
+Szándékosan kimarad az első verzióból: online fizetés, SMS, több munkatárs.
 
 A szalon adatai még **tesztadatok** (`lib/salon.ts`), a valódiak később kerülnek be.
 
@@ -36,6 +36,10 @@ A szalon adatai még **tesztadatok** (`lib/salon.ts`), a valódiak később ker�
 - E-mail-értesítés (`feature/email-ertesites`): Brevo API (`lib/email.ts`), szövegek: `lib/emailSablonok.ts`.
   Sikeres mentés után `after()`-ben megy ki (szalon értesítő + vendég visszaigazolás); hiba esetén a foglalás érvényes marad.
   Beállítás: `BREVO_API_KULCS`, `EMAIL_FELADO`, `EMAIL_SZALON_ERTESITES` – ha bármelyik hiányzik, nincs levél.
+- Vendég általi lemondás (`feature/vendeg-lemondas`): a visszaigazoló levélben titkos link (`/lemondas/<kód>`),
+  a DB-ben csak a kód SHA-256 lenyomata (`lemondo_kod_hash`, `db/migracio-04-lemondas.sql`). Lemondani a kezdés előtt
+  legalább 24 órával lehet (`LEMONDAS_HATARIDO_ORA`, az SQL ellenőrzi), gombnyomásra (a link megnyitása nem mond le).
+  A link alapja az `OLDAL_URL` (nem a kérés fejléce). A szalon e-mailt kap a lemondásról.
 - Hátra van: adatkezelési tájékoztató, élesítés (saját domaines feladó + Brevo domain-hitelesítés).
 
 ## Parancsok

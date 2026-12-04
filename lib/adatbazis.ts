@@ -154,6 +154,7 @@ export type UjFoglalas = {
   telefon: string;
   email: string;
   megjegyzes: string;
+  lemondoKodHash: string | null; // a vendég lemondó kódjának lenyomata (lib/lemondoKod.ts)
 };
 
 // Új foglalás mentése. Visszatérési érték:
@@ -170,7 +171,7 @@ export async function foglalasMentese(
     // A dátum + idő budapesti helyi időként értendő (AT TIME ZONE 'Europe/Budapest').
     const [sor] = await sql<{ id: number }[]>`
       INSERT INTO foglalasok
-        (szolgaltatas_id, szolgaltatas_nev, ar_ft, idoszak, nev, telefon, email, megjegyzes)
+        (szolgaltatas_id, szolgaltatas_nev, ar_ft, idoszak, nev, telefon, email, megjegyzes, lemondo_kod_hash)
       VALUES (
         ${f.szolgaltatasId}, ${f.szolgaltatasNev}, ${f.arFt}::int,
         tstzrange(
@@ -179,7 +180,7 @@ export async function foglalasMentese(
             AT TIME ZONE 'Europe/Budapest',
           '[)'
         ),
-        ${f.nev}, ${f.telefon}, ${f.email}, ${f.megjegyzes}
+        ${f.nev}, ${f.telefon}, ${f.email}, ${f.megjegyzes}, ${f.lemondoKodHash}
       )
       RETURNING id
     `;
@@ -191,4 +192,76 @@ export async function foglalasMentese(
     }
     throw hiba; // minden más hiba valódi probléma – ne nyeljük le
   }
+}
+
+// --- Vendég általi lemondás (a levélben kapott titkos linkkel) ---
+// A foglalást a kód LENYOMATA alapján keressük meg (lib/lemondoKod.ts).
+
+export type VendegFoglalas = {
+  datum: string; // "2026-12-10"
+  kezdes: string; // "14:00"
+  vege: string; // "15:30"
+  szolgaltatasNev: string;
+  nev: string;
+  telefon: string;
+  statusz: "aktiv" | "lemondva";
+  lemondhato: boolean; // aktív ÉS a kezdésig még több mint `hataridoOra` óra van
+};
+
+const vendegFoglalasMezok = (hataridoOra: number) => sql!`
+  to_char(lower(idoszak) AT TIME ZONE 'Europe/Budapest', 'YYYY-MM-DD') AS datum,
+  to_char(lower(idoszak) AT TIME ZONE 'Europe/Budapest', 'HH24:MI')    AS kezdes,
+  to_char(upper(idoszak) AT TIME ZONE 'Europe/Budapest', 'HH24:MI')    AS vege,
+  szolgaltatas_nev, nev, telefon, statusz,
+  (statusz = 'aktiv' AND lower(idoszak) > now() + make_interval(hours => ${hataridoOra}::int)) AS lemondhato
+`;
+
+type VendegFoglalasSor = {
+  datum: string;
+  kezdes: string;
+  vege: string;
+  szolgaltatas_nev: string;
+  nev: string;
+  telefon: string;
+  statusz: "aktiv" | "lemondva";
+  lemondhato: boolean;
+};
+
+function vendegFoglalasbol(s: VendegFoglalasSor): VendegFoglalas {
+  return {
+    datum: s.datum,
+    kezdes: s.kezdes,
+    vege: s.vege,
+    szolgaltatasNev: s.szolgaltatas_nev,
+    nev: s.nev,
+    telefon: s.telefon,
+    statusz: s.statusz,
+    lemondhato: s.lemondhato,
+  };
+}
+
+// A lemondó oldal ezt mutatja. null = nincs ilyen kódú foglalás.
+export async function foglalasLemondoKoddal(kodHash: string, hataridoOra: number): Promise<VendegFoglalas | null> {
+  if (!sql) throw new Error("Nincs adatbázis beállítva");
+  const [sor] = await sql<VendegFoglalasSor[]>`
+    SELECT ${vendegFoglalasMezok(hataridoOra)}
+    FROM foglalasok
+    WHERE lemondo_kod_hash = ${kodHash}
+  `;
+  return sor ? vendegFoglalasbol(sor) : null;
+}
+
+// A lemondás maga. A határidőt is ITT, az adatbázisban ellenőrizzük, egyetlen lépésben:
+// csak akkor módosul a sor, ha aktív ÉS még több mint `hataridoOra` óra van a kezdésig.
+// null = nem sikerült (nincs ilyen kód, már le van mondva, vagy lejárt a határidő).
+export async function foglalasLemondasaKoddal(kodHash: string, hataridoOra: number): Promise<VendegFoglalas | null> {
+  if (!sql) throw new Error("Nincs adatbázis beállítva");
+  const [sor] = await sql<VendegFoglalasSor[]>`
+    UPDATE foglalasok SET statusz = 'lemondva'
+    WHERE lemondo_kod_hash = ${kodHash}
+      AND statusz = 'aktiv'
+      AND lower(idoszak) > now() + make_interval(hours => ${hataridoOra}::int)
+    RETURNING ${vendegFoglalasMezok(hataridoOra)}
+  `;
+  return sor ? vendegFoglalasbol(sor) : null;
 }

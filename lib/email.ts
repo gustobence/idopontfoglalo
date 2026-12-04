@@ -8,7 +8,15 @@
 // Ha bármelyik hiányzik, NEM küldünk levelet (a foglalás ettől még működik).
 import "server-only";
 import { szalon } from "./salon";
-import { szalonErtesites, vendegVisszaigazolas, type Level, type LevelFoglalas } from "./emailSablonok";
+import {
+  szalonErtesites,
+  szalonLemondasErtesites,
+  vendegVisszaigazolas,
+  type Level,
+  type LevelFoglalas,
+  type LemondottFoglalas,
+} from "./emailSablonok";
+import { LEMONDAS_HATARIDO_ORA } from "./lemondoKod";
 
 const kulcs = process.env.BREVO_API_KULCS;
 const felado = process.env.EMAIL_FELADO;
@@ -41,7 +49,8 @@ async function kuldes(cimzett: string, level: Level, valaszcim: string): Promise
 
 // A foglalás után hívjuk. Soha nem dob hibát: ha a levél nem megy ki, azt csak naplózzuk,
 // mert a foglalás ettől még érvényes (a szalon az adminban úgyis látja).
-export async function foglalasiLevelek(f: LevelFoglalas): Promise<void> {
+// lemondasLink: a vendég titkos lemondó linkje (null = a levélben nem lesz link)
+export async function foglalasiLevelek(f: LevelFoglalas, lemondasLink: string | null): Promise<void> {
   if (!emailBeallitva()) {
     console.info("E-mail nincs beállítva (BREVO_API_KULCS / EMAIL_FELADO / EMAIL_SZALON_ERTESITES) – levél nem ment ki.");
     return;
@@ -50,10 +59,21 @@ export async function foglalasiLevelek(f: LevelFoglalas): Promise<void> {
     // a szalon a válasz gombbal közvetlenül a vendégnek írhat
     kuldes(szalonCim!, szalonErtesites(f), f.email),
     // a vendég a válasz gombbal a szalonnak írhat
-    kuldes(f.email, vendegVisszaigazolas(f, szalon), szalonCim!),
+    kuldes(f.email, vendegVisszaigazolas(f, szalon, lemondasLink, LEMONDAS_HATARIDO_ORA), szalonCim!),
   ]);
   const nevek = ["szalon értesítő", "vendég visszaigazolás"];
   eredmenyek.forEach((e, i) => {
     if (e.status === "rejected") console.error(`E-mail (${nevek[i]}) küldése sikertelen:`, e.reason);
   });
+}
+
+// A vendég online lemondta a foglalását → értesítjük a szalont. Ez sem dob hibát.
+export async function lemondasErtesites(f: LemondottFoglalas): Promise<void> {
+  if (!emailBeallitva()) return;
+  try {
+    // a vendégnek nincs e-mail-címe ebben az adatban → a válaszcím a szalon saját címe
+    await kuldes(szalonCim!, szalonLemondasErtesites(f), szalonCim!);
+  } catch (hiba) {
+    console.error("E-mail (lemondás értesítő) küldése sikertelen:", hiba);
+  }
 }
