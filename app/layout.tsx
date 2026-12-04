@@ -10,10 +10,22 @@ const geistSans = Geist({
   subsets: ["latin", "latin-ext"],
 });
 
-// Ez jelenik meg a böngészőfülön és a Google-találatokban
+// Ez jelenik meg a böngészőfülön, a Google-találatokban, és a Messengeren / Facebookon
+// megosztott link előnézetében (openGraph).
+const leiras = `${szalon.szlogen} Foglalj időpontot online: géllakk, műköröm, díszítés.`;
+
 export const metadata: Metadata = {
+  // A teljes oldalcím (pl. https://...) – a megosztási előnézethez kell. Az OLDAL_URL a .env.local-ban van.
+  metadataBase: process.env.OLDAL_URL ? new URL(process.env.OLDAL_URL) : undefined,
   title: `${szalon.nev} – Online időpontfoglalás`,
-  description: "Foglalj időpontot online manikűrre, gél lakkra, műkörömre.",
+  description: leiras,
+  openGraph: {
+    title: `${szalon.nev} – Online időpontfoglalás`,
+    description: leiras,
+    type: "website",
+    locale: "hu_HU",
+    siteName: szalon.nev,
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -1,6 +1,5 @@
-// A szalon adatai. Az árak egy valódi szalon árlistáján alapulnak.
-// ⚠️ Az IDŐTARTAMOK (idotartamPerc, pluszPerc, percPerDb) még BECSÜLT tesztértékek – a szalonnal pontosítani kell!
-// A cím, a telefonszám és a nyitvatartás is tesztadat.
+// A szalon adatai: a szolgáltatások, árak, időtartamok és a nyitvatartás a szalonnal egyeztetett, végleges értékek.
+// A név, a cím és a telefonszám a .env.local-ban van (NEXT_PUBLIC_SZALON_...), mert nem kerülhet a Gitbe.
 
 // --- Típusok ---
 // A "type" leírja, milyen mezői vannak egy adatnak.
@@ -50,9 +49,17 @@ export const szalon = {
   bemutatkozas:
     process.env.NEXT_PUBLIC_SZALON_BEMUTATKOZAS ||
     "Szia! Itt a szalon körmöse mutatkozik be. Nálam nincs rohanás, minden vendégre van időm, és mindig a te stílusodhoz igazodom, legyen szó visszafogott, elegáns színekről vagy merészebb díszítésről.",
-  cim: "1234 Tesztváros, Minta utca 1.", // TESZT
-  telefon: "+36 30 000 0000", // TESZT
+  // A cím és a telefonszám is a .env.local-ból jön (a telefonszám lehet a tulajdonos saját mobilja,
+  // ezért nem kerülhet a Gitbe). Ha nincs beállítva, a demó tesztadata látszik.
+  cim: process.env.NEXT_PUBLIC_SZALON_CIM || "1234 Tesztváros, Minta utca 1.",
+  telefon: process.env.NEXT_PUBLIC_SZALON_TELEFON || "+36 30 000 0000",
+  // Fizetési módok – a foglalás előtt is látszanak ("Jó tudni" doboz)
+  fizetes: process.env.NEXT_PUBLIC_SZALON_FIZETES || "készpénzzel vagy átutalással",
 };
+
+// Igaz, ha még a demó tesztcíme / tesztszáma van beállítva (az admin figyelmeztet rá)
+export const szalonTesztadatokkal =
+  !process.env.NEXT_PUBLIC_SZALON_CIM || !process.env.NEXT_PUBLIC_SZALON_TELEFON;
 
 // Demó = nincs megadva valódi szalonnév. Ilyenkor minden oldal tetején figyelmeztető sáv látszik.
 export const demoUzem = !process.env.NEXT_PUBLIC_SZALON_NEV;
@@ -127,12 +134,12 @@ export const kovek = {
 };
 
 export const nyitvatartas: NyitvatartasNap[] = [
-  // TESZT
-  { nap: "Hétfő", nyitas: "09:00", zaras: "17:00" },
-  { nap: "Kedd", nyitas: "09:00", zaras: "17:00" },
-  { nap: "Szerda", nyitas: "12:00", zaras: "20:00" },
-  { nap: "Csütörtök", nyitas: "09:00", zaras: "17:00" },
-  { nap: "Péntek", nyitas: "09:00", zaras: "15:00" },
+  // Hétfőtől péntekig 9–18, hétvégén zárva
+  { nap: "Hétfő", nyitas: "09:00", zaras: "18:00" },
+  { nap: "Kedd", nyitas: "09:00", zaras: "18:00" },
+  { nap: "Szerda", nyitas: "09:00", zaras: "18:00" },
+  { nap: "Csütörtök", nyitas: "09:00", zaras: "18:00" },
+  { nap: "Péntek", nyitas: "09:00", zaras: "18:00" },
   { nap: "Szombat", nyitas: null, zaras: null },
   { nap: "Vasárnap", nyitas: null, zaras: null },
 ];

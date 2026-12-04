@@ -5,10 +5,11 @@
 // Színek: a blokkok a szalon alapszíneinek (rózsaszín, bézs, szürke) halvány árnyalatait kapják,
 // hogy jól elkülönüljenek egymástól, de az oldal letisztult maradjon.
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  szalon,
   nyitvatartas,
   foglalasiSzabalyok,
   formazAr,
@@ -27,9 +28,32 @@ import {
 } from "@/lib/idopontok";
 import { ellenorizAdatok, type FoglalasiAdatok, type Hibak } from "@/lib/validacio";
 import { foglalasLetrehozasa } from "@/app/foglalas/actions";
+import { LEMONDAS_HATARIDO_ORA } from "@/lib/lemondasSzabaly";
 import Naptar from "@/components/Naptar";
+import JoTudni from "@/components/JoTudni";
 
 type Lepes = "idopont" | "adatok" | "kesz";
+
+// A mezők sorrendje az űrlapon – hibánál az ELSŐ hibás mezőre ugrunk
+const MEZO_SORREND: (keyof FoglalasiAdatok)[] = [
+  "nev",
+  "telefon",
+  "email",
+  "megjegyzes",
+  "szamlaIrsz",
+  "szamlaTelepules",
+  "szamlaCim",
+  "hozzajarulas",
+];
+
+// Akadálymentesség: a mező és a hibaüzenete összekötése (a képernyőolvasó felolvassa a hibát)
+function mezoAria(mezo: keyof FoglalasiAdatok, hibak: Hibak) {
+  return {
+    id: `mezo-${mezo}`,
+    "aria-invalid": hibak[mezo] ? true : undefined,
+    "aria-describedby": hibak[mezo] ? `mezo-${mezo}-hiba` : undefined,
+  };
+}
 
 type Props = {
   szolgaltatas: Szolgaltatas;
@@ -43,6 +67,10 @@ const uresAdatok: FoglalasiAdatok = {
   email: "",
   megjegyzes: "",
   hozzajarulas: false,
+  szamlatKer: false,
+  szamlaIrsz: "",
+  szamlaTelepules: "",
+  szamlaCim: "",
 };
 
 export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }: Props) {
@@ -55,8 +83,63 @@ export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }
   const [hibak, setHibak] = useState<Hibak>({});
   const [uzenet, setUzenet] = useState<string | null>(null); // általános hiba- vagy figyelmeztető üzenet
   const [mentveTesztben, setMentveTesztben] = useState(false);
+  // "Csapda" mező a robotoknak (a vendég nem látja, így üres marad)
+  const [honlap, setHonlap] = useState("");
   // A useTransition jelzi, amíg a szerver dolgozik (pending = "folyamatban")
   const [kuldesFolyamatban, inditas] = useTransition();
+
+  // Lépésváltáskor az oldal tetejére görgetünk, és a fókuszt a folyamat elejére tesszük –
+  // különben mobilon a vendég az új lépés közepén / alján találná magát.
+  const tetejeRef = useRef<HTMLDivElement>(null);
+  const elsoRender = useRef(true);
+  useEffect(() => {
+    if (elsoRender.current) {
+      elsoRender.current = false;
+      return;
+    }
+    tetejeRef.current?.scrollIntoView({ block: "start" });
+    tetejeRef.current?.focus({ preventScroll: true });
+  }, [lepesAllapot]);
+
+  // Általános (pl. szerver-) hibaüzenetnél az üzenethez görgetünk, hogy biztosan látszódjon
+  const uzenetRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (uzenet) uzenetRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [uzenet]);
+
+  // Ha a vendég elnavigál az oldalról, a Next.js nem dobja el, csak elrejti (és visszatéréskor
+  // ugyanabban az állapotban mutatja). Kész foglalás után ez rossz lenne: a vendég újra a
+  // visszaigazolást látná, és nem tudna új foglalást kezdeni. Ezért elrejtéskor alaphelyzetbe
+  // állítjuk a folyamatot. (Félbehagyott foglalásnál nem: ott jó, ha megmarad, amit már kiválasztott.)
+  const keszRef = useRef(false);
+  useLayoutEffect(() => {
+    keszRef.current = lepesAllapot === "kesz";
+  }, [lepesAllapot]);
+  const frissitesKell = useRef(false);
+  useLayoutEffect(() => {
+    return () => {
+      // Visszatéréskor ne görgessen magától (a lépésváltó görgetés ne fusson le)
+      elsoRender.current = true;
+      if (keszRef.current) {
+        setLepes("idopont");
+        setDiszitesId(null);
+        setValasztottNap(null);
+        setValasztottIdo(null);
+        setAdatok(uresAdatok);
+        setHibak({});
+        setUzenet(null);
+        setMentveTesztben(false);
+        setHonlap("");
+        frissitesKell.current = true; // a most lefoglalt időpont már ne látszódjon szabadnak
+      }
+    };
+  }, []);
+  useEffect(() => {
+    if (frissitesKell.current) {
+      frissitesKell.current = false;
+      router.refresh();
+    }
+  });
 
   // A mostani időt csak a böngészőben kérdezzük le (a Nyitvatartásnál leírt ok miatt)
   const [most, setMost] = useState<{ datum: string; perc: number } | null>(null);
@@ -177,6 +260,16 @@ export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }
     if (hibak[mezo]) setHibak({ ...hibak, [mezo]: undefined });
   }
 
+  // Az első hibás mezőre görgetünk és oda tesszük a fókuszt (különben a hiba a képernyőn kívül
+  // eshet, és úgy tűnne, a "Foglalás elküldése" gomb nem csinál semmit)
+  function elsoHibaraUgras(h: Hibak) {
+    const elso = MEZO_SORREND.find((m) => h[m]);
+    if (!elso) return;
+    const elem = document.getElementById(`mezo-${elso}`);
+    elem?.scrollIntoView({ block: "center", behavior: "smooth" });
+    elem?.focus({ preventScroll: true });
+  }
+
   function bekuldes(e: React.FormEvent) {
     e.preventDefault(); // ne töltse újra az oldalt (ez a böngésző alapviselkedése)
     setUzenet(null);
@@ -184,7 +277,11 @@ export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }
     // 1. Gyors ellenőrzés a böngészőben – azonnali visszajelzés, felesleges szerverhívás nélkül
     const ujHibak = ellenorizAdatok(adatok);
     setHibak(ujHibak);
-    if (Object.keys(ujHibak).length > 0 || !aktivNap || !ervenyesIdo) return;
+    if (Object.keys(ujHibak).length > 0) {
+      elsoHibaraUgras(ujHibak);
+      return;
+    }
+    if (!aktivNap || !ervenyesIdo) return;
 
     // 2. Küldés a szervernek, amely mindent újra ellenőriz, majd elment
     inditas(async () => {
@@ -194,6 +291,7 @@ export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }
         datum: aktivNap,
         ido: ervenyesIdo,
         adatok,
+        honlap,
       });
 
       if (eredmeny.ok) {
@@ -201,6 +299,7 @@ export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }
         setLepes("kesz");
       } else if (eredmeny.kod === "hibas_adat") {
         setHibak(eredmeny.hibak);
+        elsoHibaraUgras(eredmeny.hibak);
       } else if (eredmeny.kod === "foglalt") {
         // Az időpont közben elkelt: vissza a naptárhoz, friss adatokkal
         setValasztottIdo(null);
@@ -215,7 +314,8 @@ export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }
   }
 
   return (
-    <div>
+    // tabIndex={-1}: lépésváltáskor ide kerül a fókusz (a képernyőolvasó innen olvas tovább)
+    <div ref={tetejeRef} tabIndex={-1} className="scroll-mt-4 outline-none">
       {tesztuzem && (
         <p className="mb-4 rounded-xl bg-sky-50 px-4 py-2 text-sm text-sky-800 ring-1 ring-sky-100">
           Tesztüzem: nincs adatbázis beállítva, a foglalások nem mentődnek el.
@@ -240,7 +340,7 @@ export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }
           )}
           {idopontSzoveg && (
             <p className="mt-2 inline-block rounded-full bg-white/80 px-3 py-1 text-sm font-medium text-rose-700">
-              📅 {idopontSzoveg}
+<span aria-hidden="true">📅</span> {idopontSzoveg}
             </p>
           )}
         </div>
@@ -297,7 +397,7 @@ export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }
       </ol>
 
       {uzenet && (
-        <p role="alert" className="mt-6 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <p ref={uzenetRef} role="alert" className="mt-6 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800">
           {uzenet}
         </p>
       )}
@@ -306,7 +406,7 @@ export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }
       {lepes === "idopont" && (
         <div className="mt-6 space-y-5">
           {/* Blokk: díszítés – halvány rózsaszín */}
-          <Blokk szin="rozsa" szam={1} cim="Kérsz díszítést?">
+          <Blokk szin="rozsa" cim="Kérsz díszítést?">
             <div className="grid gap-3 sm:grid-cols-3">
               <DiszitesOpcio
                 cim="Nem kérek"
@@ -332,7 +432,7 @@ export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }
           </Blokk>
 
           {/* Blokk: nap és időpont – halvány bézs */}
-          <Blokk szin="kek" szam={2} cim="Válassz napot és időpontot">
+          <Blokk szin="kek" cim="Válassz napot és időpontot">
             <div className="grid gap-6 md:grid-cols-2">
               <Naptar
                 ma={ma}
@@ -392,11 +492,12 @@ export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }
       {lepes === "adatok" && (
         // noValidate: a böngésző saját ellenőrzése helyett a miénket használjuk (egységes, magyar üzenetek)
         <form onSubmit={bekuldes} noValidate className="mt-6 space-y-5">
-          <Blokk szin="szurke" szam={3} cim="Add meg az adataidat">
+          <Blokk szin="szurke" cim="Add meg az adataidat">
             <div className="space-y-5">
               <div className="grid gap-5 sm:grid-cols-2">
-                <Mezo cimke="Név" hiba={hibak.nev}>
+                <Mezo cimke="Név" hiba={hibak.nev} hibaId="mezo-nev-hiba">
                   <input
+                    {...mezoAria("nev", hibak)}
                     type="text"
                     autoComplete="name"
                     value={adatok.nev}
@@ -405,8 +506,9 @@ export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }
                   />
                 </Mezo>
 
-                <Mezo cimke="Telefonszám" hiba={hibak.telefon}>
+                <Mezo cimke="Telefonszám" hiba={hibak.telefon} hibaId="mezo-telefon-hiba">
                   <input
+                    {...mezoAria("telefon", hibak)}
                     type="tel"
                     autoComplete="tel"
                     placeholder="+36 30 123 4567"
@@ -417,8 +519,9 @@ export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }
                 </Mezo>
               </div>
 
-              <Mezo cimke="E-mail-cím" hiba={hibak.email}>
+              <Mezo cimke="E-mail-cím (ide küldjük a visszaigazolást)" hiba={hibak.email} hibaId="mezo-email-hiba">
                 <input
+                  {...mezoAria("email", hibak)}
                   type="email"
                   autoComplete="email"
                   value={adatok.email}
@@ -427,33 +530,123 @@ export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }
                 />
               </Mezo>
 
-              <Mezo cimke="Megjegyzés (nem kötelező)" hiba={hibak.megjegyzes}>
+              <Mezo cimke="Megjegyzés (nem kötelező)" hiba={hibak.megjegyzes} hibaId="mezo-megjegyzes-hiba">
                 <textarea
+                  {...mezoAria("megjegyzes", hibak)}
                   rows={3}
+                  maxLength={500}
                   placeholder={osszes.diszites ? "Pl. milyen mintát, színt szeretnél?" : ""}
                   value={adatok.megjegyzes}
                   onChange={(e) => mezoValtozas("megjegyzes", e.target.value)}
                   className={mezoStilus(hibak.megjegyzes)}
                 />
+                {/* Egészségügyi adat különleges adat – az adatkezelési tájékoztató is erre kér */}
+                <span className="mt-1 block text-xs text-stone-500">
+                  Kérlek, egészségügyi adatot (pl. allergiát) ne írj ide – a helyszínen szóban jelezd.
+                </span>
               </Mezo>
+
+              {/* Számlát kérek – a címmezők csak bejelölés után jelennek meg (adattakarékosság) */}
+              <div className="rounded-xl bg-white p-4 ring-1 ring-stone-200">
+                <label className="flex items-start gap-3 text-sm text-stone-700">
+                  <input
+                    type="checkbox"
+                    checked={adatok.szamlatKer}
+                    onChange={(e) => mezoValtozas("szamlatKer", e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-rose-600"
+                  />
+                  <span>
+                    Számlát kérek{" "}
+                    <span className="text-stone-500">(ha nem jelölöd be, nyugtát kapsz)</span>
+                  </span>
+                </label>
+                {adatok.szamlatKer && (
+                  <div className="mt-4 grid gap-4 sm:grid-cols-[8rem_1fr]">
+                    <Mezo cimke="Irányítószám" hiba={hibak.szamlaIrsz} hibaId="mezo-szamlaIrsz-hiba">
+                      <input
+                        {...mezoAria("szamlaIrsz", hibak)}
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="postal-code"
+                        maxLength={4}
+                        value={adatok.szamlaIrsz}
+                        onChange={(e) => mezoValtozas("szamlaIrsz", e.target.value)}
+                        className={mezoStilus(hibak.szamlaIrsz)}
+                      />
+                    </Mezo>
+                    <Mezo cimke="Település" hiba={hibak.szamlaTelepules} hibaId="mezo-szamlaTelepules-hiba">
+                      <input
+                        {...mezoAria("szamlaTelepules", hibak)}
+                        type="text"
+                        autoComplete="address-level2"
+                        value={adatok.szamlaTelepules}
+                        onChange={(e) => mezoValtozas("szamlaTelepules", e.target.value)}
+                        className={mezoStilus(hibak.szamlaTelepules)}
+                      />
+                    </Mezo>
+                    <div className="sm:col-span-2">
+                      <Mezo cimke="Utca, házszám" hiba={hibak.szamlaCim} hibaId="mezo-szamlaCim-hiba">
+                        <input
+                          {...mezoAria("szamlaCim", hibak)}
+                          type="text"
+                          autoComplete="street-address"
+                          value={adatok.szamlaCim}
+                          onChange={(e) => mezoValtozas("szamlaCim", e.target.value)}
+                          className={mezoStilus(hibak.szamlaCim)}
+                        />
+                      </Mezo>
+                    </div>
+                    <p className="text-xs text-stone-500 sm:col-span-2">
+                      A számla a fenti névre és címre szól, és e-mailben küldjük el.
+                    </p>
+                  </div>
+                )}
+              </div>
 
               <div className="rounded-xl bg-white p-4 ring-1 ring-stone-200">
                 <label className="flex items-start gap-3 text-sm text-stone-700">
                   <input
+                    {...mezoAria("hozzajarulas", hibak)}
                     type="checkbox"
                     checked={adatok.hozzajarulas}
                     onChange={(e) => mezoValtozas("hozzajarulas", e.target.checked)}
                     className="mt-0.5 h-4 w-4 accent-rose-600"
                   />
                   <span>
-                    Elolvastam és elfogadom az adatkezelési tájékoztatót.{" "}
-                    <span className="text-stone-400">(A tájékoztató élesítés előtt készül el.)</span>
+                    Elolvastam az{" "}
+                    {/* új fülön nyílik, hogy a kitöltött űrlap ne vesszen el */}
+                    <a href="/adatkezeles" target="_blank" className="text-rose-700 underline">
+                      adatkezelési tájékoztatót
+                    </a>
+                    .
                   </span>
                 </label>
-                {hibak.hozzajarulas && <p className="mt-1 text-sm text-rose-600">{hibak.hozzajarulas}</p>}
+                {hibak.hozzajarulas && (
+                  <p id="mezo-hozzajarulas-hiba" className="mt-1 text-sm text-rose-600">
+                    {hibak.hozzajarulas}
+                  </p>
+                )}
+              </div>
+
+              {/* "Csapda" mező a robotoknak: a vendég nem látja és nem is éri el (tabIndex -1).
+                  Ha valami mégis kitölti, a szerver nem menti el a foglalást. */}
+              <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+                <label>
+                  Honlap (hagyd üresen)
+                  <input
+                    type="text"
+                    name="honlap"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={honlap}
+                    onChange={(e) => setHonlap(e.target.value)}
+                  />
+                </label>
               </div>
             </div>
           </Blokk>
+
+          <JoTudni arSav={osszes.arMin !== osszes.arMax} />
 
           <div className="flex gap-3">
             <button
@@ -487,7 +680,23 @@ export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }
           </h2>
           <p className="mt-2 text-stone-700">{osszes.nev}</p>
           <p className="mt-1 font-medium text-rose-700">{idopontSzoveg}</p>
-          <p className="mt-3 text-sm text-stone-500">Ha mégsem tudsz jönni, kérlek, jelezd telefonon.</p>
+          <p className="mt-1 text-sm text-stone-600">{szalon.cim}</p>
+          {!mentveTesztben && (
+            <div className="mx-auto mt-5 max-w-md space-y-2 text-sm text-stone-600">
+              <p>
+                Visszaigazolást küldtünk a(z) <strong className="text-stone-800">{adatok.email.trim()}</strong> címre
+                (ha nem találod, nézd meg a Spam mappát is).
+              </p>
+              <p>
+                Ha mégsem tudsz jönni, a levélben lévő linkkel a kezdés előtt {LEMONDAS_HATARIDO_ORA} órával még online
+                is lemondhatod, később kérlek, hívd a szalont:{" "}
+                <a href={`tel:${szalon.telefon.replace(/[^+\d]/g, "")}`} className="font-medium text-rose-700 underline">
+                  {szalon.telefon}
+                </a>
+                .
+              </p>
+            </div>
+          )}
           {mentveTesztben && (
             <p className="mt-6 rounded-xl bg-white/70 p-3 text-sm text-stone-500">
               Tesztüzem: a foglalás <strong>nem mentődött el</strong>, mert nincs adatbázis beállítva.
@@ -514,12 +723,10 @@ const BLOKK_SZINEK = {
 
 function Blokk({
   szin,
-  szam,
   cim,
   children,
 }: {
   szin: keyof typeof BLOKK_SZINEK;
-  szam: number;
   cim: string;
   children: React.ReactNode;
 }) {
@@ -527,11 +734,8 @@ function Blokk({
   return (
     <section className={`rounded-3xl p-4 ring-1 sm:p-6 ${s.hatter}`}>
       <h2 className="mb-4 flex items-center gap-3 text-lg font-semibold text-stone-900">
-        <span
-          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white ${s.szam}`}
-        >
-          {szam}
-        </span>
+        {/* színes pötty a sorszám helyett (a sorszám a lépésjelzővel összekeveredett) */}
+        <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${s.szam}`} />
         {cim}
       </h2>
       {children}
@@ -571,7 +775,7 @@ function DiszitesOpcio({
           <span className="block font-medium text-stone-900">{cim}</span>
           <span className="mt-0.5 block text-sm text-stone-500">{leiras}</span>
           <span
-            className={`mt-2 inline-block text-sm font-medium ${plusz ? "text-rose-600" : "text-stone-400"}`}
+            className={`mt-2 inline-block text-sm font-medium ${plusz ? "text-rose-600" : "text-stone-500"}`}
           >
             {plusz ?? "Nincs felár"}
           </span>
@@ -617,12 +821,26 @@ function IdopontCsoport({
   );
 }
 
-function Mezo({ cimke, hiba, children }: { cimke: string; hiba?: string; children: React.ReactNode }) {
+function Mezo({
+  cimke,
+  hiba,
+  hibaId,
+  children,
+}: {
+  cimke: string;
+  hiba?: string;
+  hibaId?: string;
+  children: React.ReactNode;
+}) {
   return (
     <label className="block">
       <span className="text-sm font-medium text-stone-700">{cimke}</span>
       <div className="mt-1">{children}</div>
-      {hiba && <span className="mt-1 block text-sm text-rose-600">{hiba}</span>}
+      {hiba && (
+        <span id={hibaId} className="mt-1 block text-sm text-rose-600">
+          {hiba}
+        </span>
+      )}
     </label>
   );
 }

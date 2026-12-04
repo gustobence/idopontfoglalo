@@ -111,8 +111,11 @@ export default function SzolgaltatasValaszto() {
       </div>
 
       {/* Alsó sáv: csak akkor jelenik meg, ha van kiválasztott szolgáltatás */}
+      {/* inert: elrejtve a képernyőolvasó és a Tab billentyű sem éri el; aria-live: megjelenéskor felolvassa */}
       <div
-        className={`fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-white/90 backdrop-blur transition duration-300 motion-reduce:transition-none ${
+        inert={!kivalasztott}
+        aria-live="polite"
+        className={`fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur transition duration-300 motion-reduce:transition-none ${
           kivalasztott ? "translate-y-0" : "pointer-events-none translate-y-full"
         }`}
       >

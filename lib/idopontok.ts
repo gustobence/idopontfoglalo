@@ -123,8 +123,9 @@ export function szabadIdopontok(b: SzabadIdopontBemenet): string[] {
 
   const eredmeny: string[] = [];
   // 5. Végigmegyünk a lehetséges kezdési időpontokon nyitástól.
-  //    Feltétel: a szolgáltatásnak záráskor már véget kell érnie.
-  for (let kezd = nyitas; kezd + b.idotartamPerc <= zaras; kezd += IDOPONT_LEPES_PERC) {
+  //    Az utolsó kezdés a zárás időpontja (pl. 18:00): a szolgáltatás záráson túl is tarthat,
+  //    a szalon kérése szerint. (Ha előtte véget kellene érnie: kezd + b.idotartamPerc <= zaras.)
+  for (let kezd = nyitas; kezd <= zaras; kezd += IDOPONT_LEPES_PERC) {
     if (kezd < legkorabbi) continue;
 
     const veg = kezd + b.idotartamPerc;
