@@ -37,6 +37,8 @@ A szalon adatai még **tesztadatok** (`lib/salon.ts`), a valódiak később ker�
   KATA/AAM, készpénz vagy átutalás; "Számlát kérek" → számla, különben nyugta. Egy foglaláshoz egy bizonylat:
   `bizonylatok.foglalas_id UNIQUE` + a Számlázz.hu rendelésszám-/hívásazonosító-ismétlés tiltása.
   Meglévő adatbázison: `db/migracio-02-szamlazas.sql`. Kulcs: `SZAMLAZZ_AGENT_KULCS` a .env.local-ban.
+  Nyugta e-mailben csak ha van e-mail-cím. Kézi (papír) nyugta rögzíthető (`tipus = 'kezi_nyugta'`,
+  Számlázz.hu nélkül, `db/migracio-06-kezi-nyugta.sql`) – ez is "a bizonylat", második nem állítható ki.
 - Hátra van: időszakok letiltása, e-mail-értesítés, adatkezelési tájékoztató, élesítés.
 
 ## Parancsok

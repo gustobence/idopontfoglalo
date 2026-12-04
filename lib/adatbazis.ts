@@ -57,7 +57,7 @@ export type AdminFoglalas = {
 };
 
 export type AdminBizonylat = {
-  tipus: "szamla" | "nyugta";
+  tipus: "szamla" | "nyugta" | "kezi_nyugta";
   statusz: "folyamatban" | "kesz" | "hiba";
   bizonylatszam: string | null;
   uzenet: string | null;
@@ -317,4 +317,29 @@ export async function bizonylatEredmeny(
     SET statusz = ${e.statusz}, bizonylatszam = ${e.bizonylatszam}, uzenet = ${e.uzenet}, frissitve = now()
     WHERE foglalas_id = ${foglalasId}
   `;
+}
+
+// Kézi (papír) nyugta rögzítése: a szalon a nyugtatömbből adott nyugtát, a Számlázz.hu-hoz nem megy kérés.
+// Ugyanaz a dupla-tiltás, mint fent: csak akkor sikerül, ha a foglaláshoz még nincs bizonylat
+// (vagy az előző Számlázz.hu-próba hibával zárult). Rögtön 'kesz' állapotba kerül.
+// sorszam: a papír nyugta sorszáma (nem kötelező, üres = nincs megadva).
+// Visszatérési érték: true, ha sikerült rögzíteni.
+export async function keziNyugtaRogzitese(b: {
+  foglalasId: number;
+  fizmod: "keszpenz" | "atutalas";
+  osszegFt: number;
+  sorszam: string;
+}): Promise<boolean> {
+  if (!sql) throw new Error("Nincs adatbázis beállítva");
+  const sorszam = b.sorszam.trim() || null;
+  const sorok = await sql`
+    INSERT INTO bizonylatok (foglalas_id, tipus, fizmod, osszeg_ft, statusz, bizonylatszam)
+    VALUES (${b.foglalasId}, 'kezi_nyugta', ${b.fizmod}, ${b.osszegFt}::int, 'kesz', ${sorszam})
+    ON CONFLICT (foglalas_id) DO UPDATE
+      SET tipus = 'kezi_nyugta', fizmod = EXCLUDED.fizmod, osszeg_ft = EXCLUDED.osszeg_ft,
+          statusz = 'kesz', bizonylatszam = EXCLUDED.bizonylatszam, uzenet = NULL, frissitve = now()
+      WHERE bizonylatok.statusz = 'hiba'
+    RETURNING id
+  `;
+  return sorok.length === 1;
 }

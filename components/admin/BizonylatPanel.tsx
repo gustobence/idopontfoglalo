@@ -6,7 +6,7 @@
 // A gomb itt csak kényelmi védelem (amíg fut, nem lehet újra megnyomni) – a valódi védelem a szerveren van.
 
 import { useState, useTransition } from "react";
-import { bizonylatKiallitasa } from "@/app/admin/actions";
+import { bizonylatKiallitasa, keziNyugtaRogzitesAction } from "@/app/admin/actions";
 import type { AdminBizonylat } from "@/lib/adatbazis";
 
 type Props = {
@@ -16,12 +16,22 @@ type Props = {
   bizonylat: AdminBizonylat | null;
   // true = éles Számlázz.hu-fiók: a bizonylat valódi lesz (ezt a megerősítésben külön kiírjuk)
   eles: boolean;
+  // be van-e állítva a Számlázz.hu (ha nincs, csak kézi nyugta rögzíthető)
+  szamlazzBe: boolean;
+  // van-e a vendégnek e-mail-címe (ha nincs, a Számlázz.hu nyugtát nem küldjük el e-mailben)
+  vanEmail: boolean;
 };
 
-const TIPUS_NEV = { szamla: "Számla", nyugta: "Nyugta" } as const;
+// "szamlazz" = a Számlázz.hu állítja ki,  "kezi" = papír nyugtát adtál a nyugtatömbből
+type Mod = "szamlazz" | "kezi";
 
-export default function BizonylatPanel({ id, alapOsszegFt, szamlatKer, bizonylat, eles }: Props) {
+const TIPUS_NEV = { szamla: "Számla", nyugta: "Nyugta", kezi_nyugta: "Kézi nyugta" } as const;
+
+export default function BizonylatPanel({ id, alapOsszegFt, szamlatKer, bizonylat, eles, szamlazzBe, vanEmail }: Props) {
   const [nyitva, setNyitva] = useState(false);
+  // Számla csak a Számlázz.hu-val készülhet; nyugtánál választható a kézi is
+  const [mod, setMod] = useState<Mod>(szamlazzBe ? "szamlazz" : "kezi");
+  const [sorszam, setSorszam] = useState("");
   const [osszeg, setOsszeg] = useState(String(alapOsszegFt));
   const [fizmod, setFizmod] = useState<"keszpenz" | "atutalas" | null>(null);
   const [uzenet, setUzenet] = useState<{ ok: boolean; szoveg: string } | null>(null);
@@ -31,7 +41,12 @@ export default function BizonylatPanel({ id, alapOsszegFt, szamlatKer, bizonylat
   if (bizonylat?.statusz === "kesz") {
     return (
       <div className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800 ring-1 ring-emerald-100">
-        ✓ {TIPUS_NEV[bizonylat.tipus]} kiállítva: <strong>{bizonylat.bizonylatszam}</strong>
+        ✓ {TIPUS_NEV[bizonylat.tipus]} {bizonylat.tipus === "kezi_nyugta" ? "rögzítve" : "kiállítva"}
+        {bizonylat.bizonylatszam && (
+          <>
+            : <strong>{bizonylat.bizonylatszam}</strong>
+          </>
+        )}
         {bizonylat.uzenet && <span className="mt-1 block text-amber-700">{bizonylat.uzenet}</span>}
       </div>
     );
@@ -45,19 +60,46 @@ export default function BizonylatPanel({ id, alapOsszegFt, szamlatKer, bizonylat
   }
 
   const tipus = szamlatKer ? "számla" : "nyugta";
+  // Számlát kért, de nincs Számlázz.hu → itt nem lehet kiállítani
+  const nemLehet = szamlatKer && !szamlazzBe;
+  const kezi = !szamlatKer && mod === "kezi";
   const osszegSzam = Number(osszeg);
   const osszegJo = Number.isInteger(osszegSzam) && osszegSzam >= 1 && osszegSzam <= 1_000_000;
 
   function kiallitas() {
     if (!fizmod || !osszegJo) return;
     const fizmodSzoveg = fizmod === "keszpenz" ? "készpénz" : "átutalás";
+
+    // Kézi nyugta: csak rögzítjük, hogy papír nyugtát adtál – a Számlázz.hu-hoz nem megy semmi
+    if (kezi) {
+      if (
+        !window.confirm(
+          `Kézi (papír) nyugtát rögzítesz: ${osszegSzam.toLocaleString("hu-HU")} Ft, ${fizmodSzoveg}` +
+            (sorszam.trim() ? `, sorszám: ${sorszam.trim()}` : "") +
+            `
+
+Utána ehhez a foglaláshoz már nem lehet más bizonylatot kiállítani.`
+        )
+      ) {
+        return;
+      }
+      setUzenet(null);
+      inditas(async () => {
+        const e = await keziNyugtaRogzitesAction({ id, osszegFt: osszegSzam, fizmod, sorszam });
+        setUzenet({ ok: e.ok, szoveg: e.uzenet });
+        if (e.ok) setNyitva(false);
+      });
+      return;
+    }
+
     if (
       !window.confirm(
         (eles
           ? `⚠ ÉLES SZÁMLÁZÁS – VALÓDI bizonylat készül, a NAV-hoz kerül, és nem törölhető!\n\n`
           : `TESZT számlázás – a bizonylat nem valódi.\n\n`) +
           `Biztosan kiállítod?\n\n${tipus.toUpperCase()}: ${osszegSzam.toLocaleString("hu-HU")} Ft, ${fizmodSzoveg}\n\n` +
-          `A Számlázz.hu e-mailben elküldi a vendégnek. Egy foglaláshoz csak egy bizonylat lehet.`
+          (vanEmail ? `A Számlázz.hu e-mailben elküldi a vendégnek. ` : `A vendégnek nincs e-mail-címe, ezért nem megy ki levél. `) +
+          `Egy foglaláshoz csak egy bizonylat lehet.`
       )
     ) {
       return;
@@ -93,7 +135,7 @@ export default function BizonylatPanel({ id, alapOsszegFt, szamlatKer, bizonylat
           onClick={() => setNyitva(true)}
           className="rounded-full bg-stone-900 px-4 py-1.5 text-sm font-medium text-white hover:bg-stone-700"
         >
-          Fizetve – {tipus} kiállítása
+          Fizetve – {tipus} {kezi ? "rögzítése" : "kiállítása"}
         </button>
       ) : (
         <div className="space-y-3 rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200">
@@ -108,6 +150,52 @@ export default function BizonylatPanel({ id, alapOsszegFt, szamlatKer, bizonylat
               </>
             )}
           </p>
+          {nemLehet && (
+            <p className="text-sm text-rose-700">
+              A Számlázz.hu nincs beállítva, ezért számla itt nem állítható ki.
+            </p>
+          )}
+
+          {/* Nyugtánál: Számlázz.hu vagy kézi (papír) nyugta */}
+          {!szamlatKer && (
+            <fieldset className="text-sm">
+              <legend className="font-medium text-stone-700">Nyugta módja</legend>
+              <div className="mt-1 flex flex-wrap gap-4">
+                <label className={`flex items-center gap-2 ${szamlazzBe ? "" : "opacity-50"}`}>
+                  <input
+                    type="radio"
+                    name={`mod-${id}`}
+                    checked={mod === "szamlazz"}
+                    disabled={!szamlazzBe}
+                    onChange={() => setMod("szamlazz")}
+                    className="accent-rose-600"
+                  />
+                  Számlázz.hu {vanEmail ? "(e-mailben megy a vendégnek)" : "(nincs e-mail-cím, nem küldjük el)"}
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name={`mod-${id}`}
+                    checked={mod === "kezi"}
+                    onChange={() => setMod("kezi")}
+                    className="accent-rose-600"
+                  />
+                  Kézi (papír) nyugtát adtam
+                </label>
+              </div>
+            </fieldset>
+          )}
+          {kezi && (
+            <label className="block text-sm">
+              <span className="font-medium text-stone-700">A papír nyugta sorszáma (nem kötelező)</span>
+              <input
+                value={sorszam}
+                maxLength={50}
+                onChange={(e) => setSorszam(e.target.value)}
+                className="mt-1 w-48 rounded-lg border border-stone-300 bg-white px-3 py-1.5"
+              />
+            </label>
+          )}
 
           <label className="block text-sm">
             <span className="font-medium text-stone-700">Végösszeg (Ft)</span>
@@ -150,10 +238,14 @@ export default function BizonylatPanel({ id, alapOsszegFt, szamlatKer, bizonylat
             <button
               type="button"
               onClick={kiallitas}
-              disabled={folyamatban || !fizmod || !osszegJo}
+              disabled={folyamatban || !fizmod || !osszegJo || nemLehet}
               className="rounded-full bg-rose-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-rose-700 disabled:opacity-50"
             >
-              {folyamatban ? "Kiállítás…" : `${tipus[0].toUpperCase()}${tipus.slice(1)} kiállítása és küldése`}
+              {folyamatban
+                ? "Mentés…"
+                : kezi
+                  ? "Kézi nyugta rögzítése"
+                  : `${tipus[0].toUpperCase()}${tipus.slice(1)} kiállítása${vanEmail ? " és küldése" : ""}`}
             </button>
             <button
               type="button"

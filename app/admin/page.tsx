@@ -181,6 +181,8 @@ function FoglalasKartya({ f, lemondhato, uzem }: { f: AdminFoglalas; lemondhato:
           szamlatKer={f.szamlatKer}
           bizonylat={f.bizonylat}
           eles={uzem === "eles"}
+          szamlazzBe={uzem === "teszt" || uzem === "eles"}
+          vanEmail={f.email.trim() !== ""}
         />
       )}
     </li>

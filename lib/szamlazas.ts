@@ -109,7 +109,11 @@ export async function bizonylatKiallitas(
   const letrehozas = nyugtaValasz(h.torzs);
   if (!letrehozas.ok || !letrehozas.szam) return eredmeny(letrehozas, null);
 
-  // A nyugta MÁR ELKÉSZÜLT. Ha az e-mail nem megy ki, az nem hiba, csak figyelmeztetés –
+  // A nyugta MÁR ELKÉSZÜLT. E-mailt csak akkor küldünk, ha a foglalásnál van e-mail-cím
+  // (az adminban felvitt telefonos foglalásnál lehet, hogy nincs) – ez nem hiba.
+  if (!f.email.trim()) return eredmeny(letrehozas, null);
+
+  // Ha az e-mail nem megy ki, az nem hiba, csak figyelmeztetés –
   // a nyugtát a Számlázz.hu felületén később is el lehet küldeni.
   let figyelmeztetes: string | null = null;
   const k = await kuldes(

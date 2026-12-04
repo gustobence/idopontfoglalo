@@ -69,7 +69,8 @@ ALTER TABLE foglalasok ADD COLUMN IF NOT EXISTS szamla_cim text CHECK (char_leng
 CREATE TABLE IF NOT EXISTS bizonylatok (
   id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   foglalas_id   bigint NOT NULL UNIQUE REFERENCES foglalasok (id),
-  tipus         text    NOT NULL CHECK (tipus IN ('szamla', 'nyugta')),
+  -- 'kezi_nyugta' = a szalon papír nyugtát adott (nyugtatömbből), a Számlázz.hu-hoz nem ment kérés
+  tipus         text    NOT NULL CHECK (tipus IN ('szamla', 'nyugta', 'kezi_nyugta')),
   fizmod        text    NOT NULL CHECK (fizmod IN ('keszpenz', 'atutalas')),
   osszeg_ft     integer NOT NULL CHECK (osszeg_ft > 0),
 
