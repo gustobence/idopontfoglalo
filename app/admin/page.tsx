@@ -86,9 +86,10 @@ async function AdminTartalom({ searchParams }: Props) {
         )}
 
         {/* Nézetváltó */}
-        <nav className="mt-6 flex gap-2 text-sm">
+        <nav className="mt-6 flex flex-wrap gap-2 text-sm">
           <NezetLink aktiv={nezet === "kozelgo"} href="/admin" cim="Közelgő" />
           <NezetLink aktiv={nezet === "korabbi"} href="/admin?nezet=korabbi" cim="Korábbiak (60 nap)" />
+          <NezetLink aktiv={false} href="/admin/letiltasok" cim="Letiltott időszakok" />
         </nav>
 
         {/* Foglalások napok szerint */}

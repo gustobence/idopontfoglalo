@@ -91,6 +91,8 @@ try {
     REVOKE DELETE, TRUNCATE ON foglalasok FROM ${APP_FELHASZNALO};
     GRANT SELECT, INSERT, DELETE ON belepesi_probak TO ${APP_FELHASZNALO};
     REVOKE UPDATE, TRUNCATE ON belepesi_probak FROM ${APP_FELHASZNALO};
+    GRANT SELECT, INSERT, DELETE ON letiltasok TO ${APP_FELHASZNALO};
+    REVOKE UPDATE, TRUNCATE ON letiltasok FROM ${APP_FELHASZNALO};
   `);
 
   // --- 3. Jogosultságok ellenőrzése ---

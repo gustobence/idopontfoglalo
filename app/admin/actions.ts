@@ -13,7 +13,16 @@ import {
   munkamenetZar,
   bejelentkezve,
 } from "@/lib/auth";
-import { foglalasLemondasa, belepesiProbaRogzitese, vanAdatbazis } from "@/lib/adatbazis";
+import {
+  foglalasLemondasa,
+  belepesiProbaRogzitese,
+  vanAdatbazis,
+  letiltasMentese,
+  letiltasTorlese,
+  type UtkozoFoglalas,
+} from "@/lib/adatbazis";
+import { letiltasEllenorzes } from "@/lib/letiltas";
+import { budapestiMost } from "@/lib/idopontok";
 
 export type BelepesAllapot = { hiba: string | null };
 
@@ -83,6 +92,67 @@ export async function lemondas(id: unknown): Promise<LemondasEredmeny> {
       : { ok: false, uzenet: "Ez a foglalás már le van mondva, vagy nem létezik." };
   } catch (hiba) {
     console.error("Lemondás sikertelen:", hiba);
+    return { ok: false, uzenet: "Váratlan hiba történt. Kérlek, próbáld újra." };
+  }
+}
+
+// --- Letiltott időszakok ---
+
+export type LetiltasEredmeny =
+  | { ok: true; utkozoFoglalasok: UtkozoFoglalas[] }
+  | { ok: false; uzenet: string };
+
+export async function letiltasFelvetele(bemenet: unknown): Promise<LetiltasEredmeny> {
+  // 1. Bejelentkezés – MINDIG elsőként
+  if (!(await bejelentkezve())) {
+    return { ok: false, uzenet: "Lejárt a bejelentkezés. Kérlek, lépj be újra." };
+  }
+  // 2. Formai ellenőrzés: a böngészőből érkező adatban nem bízunk
+  const b = bemenet as Record<string, unknown> | null;
+  if (
+    typeof b?.tolDatum !== "string" ||
+    typeof b.igDatum !== "string" ||
+    typeof b.egeszNap !== "boolean" ||
+    typeof b.tolIdo !== "string" ||
+    typeof b.igIdo !== "string" ||
+    typeof b.ok !== "string"
+  ) {
+    return { ok: false, uzenet: "Hibás kérés. Töltsd újra az oldalt." };
+  }
+  if (!vanAdatbazis) {
+    return { ok: false, uzenet: "Nincs adatbázis beállítva (tesztüzem) – letiltást nem lehet menteni." };
+  }
+  // 3. Tartalmi ellenőrzés (ugyanaz a függvény, amit a tesztek is ellenőriznek)
+  const e = letiltasEllenorzes(
+    { tolDatum: b.tolDatum, igDatum: b.igDatum, egeszNap: b.egeszNap, tolIdo: b.tolIdo, igIdo: b.igIdo, ok: b.ok },
+    budapestiMost().datum
+  );
+  if (!e.ok) return { ok: false, uzenet: e.hiba };
+
+  // 4. Mentés
+  try {
+    const utkozoFoglalasok = await letiltasMentese(e.idoszak);
+    refresh();
+    return { ok: true, utkozoFoglalasok };
+  } catch (hiba) {
+    console.error("Letiltás mentése sikertelen:", hiba);
+    return { ok: false, uzenet: "Váratlan hiba történt. Kérlek, próbáld újra." };
+  }
+}
+
+export async function letiltasFeloldasa(id: unknown): Promise<LemondasEredmeny> {
+  if (!(await bejelentkezve())) {
+    return { ok: false, uzenet: "Lejárt a bejelentkezés. Kérlek, lépj be újra." };
+  }
+  if (typeof id !== "number" || !Number.isInteger(id) || id <= 0) {
+    return { ok: false, uzenet: "Hibás azonosító." };
+  }
+  try {
+    const sikerult = await letiltasTorlese(id);
+    refresh();
+    return sikerult ? { ok: true } : { ok: false, uzenet: "Ez a letiltás már nem létezik." };
+  } catch (hiba) {
+    console.error("Letiltás törlése sikertelen:", hiba);
     return { ok: false, uzenet: "Váratlan hiba történt. Kérlek, próbáld újra." };
   }
 }

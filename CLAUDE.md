@@ -33,7 +33,10 @@ A szalon adatai még **tesztadatok** (`lib/salon.ts`), a valódiak később ker�
   (`ADMIN_JELSZO_HASH`) és a sütialáíró kulcs (`MUNKAMENET_TITOK`) van – beállítás: `npm run admin:jelszo`.
   Minden admin Server Action elején újra ellenőrizni kell a bejelentkezést. A sütit mindig elsőként olvasd
   (különben a build statikusra "süti" az oldalt).
-- Hátra van: időszakok letiltása, e-mail-értesítés, adatkezelési tájékoztató, élesítés.
+- Letiltott időszakok (`feature/idoszak-letiltas`): `letiltasok` tábla, admin: `/admin/letiltasok`. A szabad időpontok
+  számításához a letiltások napokra bontva, "foglalásként" kerülnek be (`letiltottSavok`), az ok nélkül.
+  Meglévő adatbázison: `db/migracio-03-letiltasok.sql`.
+- Hátra van: e-mail-értesítés (Brevo), adatkezelési tájékoztató, élesítés.
 
 ## Parancsok
 
