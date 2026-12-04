@@ -286,3 +286,106 @@ export async function regiFoglalasokAnonimizalasa(megorzesNap: number): Promise<
   `;
   return sorok.length;
 }
+
+// --- Letiltott időszakok (szabadság, betegség stb.) ---
+
+// A letiltások napokra bontva, "foglalás" alakban – így a szabad időpontok számítása
+// (szabadIdopontok) változtatás nélkül kihagyja őket. Az "ok" mezőt szándékosan NEM adjuk
+// vissza: ez a lista a böngészőbe is eljut, a vendég nem láthatja, miért zárt a szalon.
+export async function letiltottSavok(napokElore: number): Promise<Foglalas[]> {
+  if (!sql) throw new Error("Nincs adatbázis beállítva");
+
+  // k, v = a letiltás kezdete és vége budapesti helyi időben.
+  // A generate_series minden érintett napra ad egy sort; a napon belüli részt
+  // greatest/least vágja ki (pl. egy 3 napos szabadság = 3 egész napos "foglalás").
+  const sorok = await sql<{ datum: string; kezdes: string; idotartam_perc: number }[]>`
+    WITH l AS (
+      SELECT lower(idoszak) AT TIME ZONE 'Europe/Budapest' AS k,
+             upper(idoszak) AT TIME ZONE 'Europe/Budapest' AS v
+      FROM letiltasok
+      WHERE upper(idoszak) > now()
+        AND lower(idoszak) < now() + make_interval(days => ${napokElore + 1}::int)
+    )
+    SELECT to_char(n.nap, 'YYYY-MM-DD') AS datum,
+           to_char(greatest(l.k, n.nap), 'HH24:MI') AS kezdes,
+           (extract(epoch FROM least(l.v, n.nap + interval '1 day') - greatest(l.k, n.nap)) / 60)::int
+             AS idotartam_perc
+    FROM l
+    CROSS JOIN LATERAL generate_series(date_trunc('day', l.k), l.v - interval '1 second', interval '1 day') AS n(nap)
+    ORDER BY 1, 2
+  `;
+  return sorok.map((s) => ({ datum: s.datum, kezdes: s.kezdes, idotartamPerc: s.idotartam_perc }));
+}
+
+export type AdminLetiltas = {
+  id: number;
+  kezdDatum: string;
+  kezdIdo: string;
+  vegDatum: string;
+  vegIdo: string;
+  ok: string;
+};
+
+// A még nem lejárt letiltások (az adminnak, az okkal együtt)
+export async function letiltasokListaja(): Promise<AdminLetiltas[]> {
+  if (!sql) throw new Error("Nincs adatbázis beállítva");
+  const sorok = await sql<
+    { id: string; kezd_datum: string; kezd_ido: string; veg_datum: string; veg_ido: string; ok: string }[]
+  >`
+    SELECT id,
+           to_char(lower(idoszak) AT TIME ZONE 'Europe/Budapest', 'YYYY-MM-DD') AS kezd_datum,
+           to_char(lower(idoszak) AT TIME ZONE 'Europe/Budapest', 'HH24:MI')    AS kezd_ido,
+           to_char(upper(idoszak) AT TIME ZONE 'Europe/Budapest', 'YYYY-MM-DD') AS veg_datum,
+           to_char(upper(idoszak) AT TIME ZONE 'Europe/Budapest', 'HH24:MI')    AS veg_ido,
+           ok
+    FROM letiltasok
+    WHERE upper(idoszak) > now()
+    ORDER BY lower(idoszak)
+    LIMIT 200
+  `;
+  return sorok.map((s) => ({
+    id: Number(s.id),
+    kezdDatum: s.kezd_datum,
+    kezdIdo: s.kezd_ido,
+    vegDatum: s.veg_datum,
+    vegIdo: s.veg_ido,
+    ok: s.ok,
+  }));
+}
+
+export type UtkozoFoglalas = { datum: string; kezdes: string; nev: string; telefon: string };
+
+// Új letiltás mentése. Visszaadja azokat az AKTÍV foglalásokat is, amelyek a letiltott időbe esnek:
+// ezeket a letiltás nem mondja le magától – a szalonnak kell felhívnia a vendéget.
+export async function letiltasMentese(l: {
+  kezdDatum: string;
+  kezdIdo: string;
+  vegDatum: string;
+  vegIdo: string;
+  ok: string;
+}): Promise<UtkozoFoglalas[]> {
+  if (!sql) throw new Error("Nincs adatbázis beállítva");
+
+  const idoszak = sql`tstzrange(
+    (${l.kezdDatum}::date + ${l.kezdIdo}::time) AT TIME ZONE 'Europe/Budapest',
+    (${l.vegDatum}::date + ${l.vegIdo}::time) AT TIME ZONE 'Europe/Budapest',
+    '[)'
+  )`;
+  await sql`INSERT INTO letiltasok (idoszak, ok) VALUES (${idoszak}, ${l.ok})`;
+
+  return sql<UtkozoFoglalas[]>`
+    SELECT to_char(lower(idoszak) AT TIME ZONE 'Europe/Budapest', 'YYYY-MM-DD') AS datum,
+           to_char(lower(idoszak) AT TIME ZONE 'Europe/Budapest', 'HH24:MI')    AS kezdes,
+           nev, telefon
+    FROM foglalasok
+    WHERE statusz = 'aktiv' AND szolgaltatas_id <> 'proba' AND idoszak && ${idoszak}
+    ORDER BY lower(idoszak)
+  `;
+}
+
+// Letiltás törlése (pl. mégsem megy szabadságra). true, ha tényleg volt ilyen.
+export async function letiltasTorlese(id: number): Promise<boolean> {
+  if (!sql) throw new Error("Nincs adatbázis beállítva");
+  const sorok = await sql`DELETE FROM letiltasok WHERE id = ${id} RETURNING id`;
+  return sorok.length === 1;
+}

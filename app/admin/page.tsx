@@ -102,6 +102,7 @@ async function AdminTartalom({ searchParams }: Props) {
         <nav className="mt-6 flex flex-wrap items-center gap-2 text-sm">
           <NezetLink aktiv={nezet === "kozelgo"} href="/admin" cim="Közelgő" />
           <NezetLink aktiv={nezet === "korabbi"} href="/admin?nezet=korabbi" cim="Korábbiak (60 nap)" />
+          <NezetLink aktiv={false} href="/admin/letiltasok" cim="Letiltott időszakok" />
           {/* telefonon / Messengeren kapott foglalás felvitele */}
           <Link
             href="/admin/uj-foglalas"

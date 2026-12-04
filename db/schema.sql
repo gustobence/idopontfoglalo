@@ -57,6 +57,22 @@ CREATE INDEX IF NOT EXISTS belepesi_probak_ip_idopont_idx ON belepesi_probak (ip
 
 
 -- =====================================================================
+-- Letiltott időszakok (szabadság, betegség, magánprogram)
+-- Ezekre az időkre a vendég nem foglalhat. Egy sor egy folyamatos időszak:
+-- pl. "2026-12-24 00:00 – 2026-12-27 00:00" (egész napok) vagy "2026-12-10 14:00 – 16:00".
+-- Az "ok" csak az adminnak látszik, a vendégnek soha.
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS letiltasok (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  idoszak    tstzrange NOT NULL CHECK (NOT isempty(idoszak)),
+  ok         text NOT NULL DEFAULT '' CHECK (char_length(ok) <= 100),
+  letrehozva timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS letiltasok_idoszak_idx ON letiltasok USING gist (idoszak);
+
+
+-- =====================================================================
 -- Korlátozott felhasználó az alkalmazásnak (a legkisebb szükséges jogosultság elve)
 -- Az alkalmazás NEM a tulajdonos felhasználóval csatlakozik, hanem ezzel.
 -- A 'IDE_EGY_EROS_JELSZO' helyére írj egy hosszú, véletlenszerű jelszót,
@@ -69,6 +85,8 @@ CREATE INDEX IF NOT EXISTS belepesi_probak_ip_idopont_idx ON belepesi_probak (ip
 -- (DELETE nincs: lemondáskor a statuszt állítjuk 'lemondva'-ra, a sor megmarad.)
 -- GRANT SELECT, INSERT, DELETE ON belepesi_probak TO foglalo_app;
 -- (Itt van DELETE, mert az 1 napnál régebbi próbálkozásokat az alkalmazás törli; UPDATE nincs.)
+-- GRANT SELECT, INSERT, DELETE ON letiltasok TO foglalo_app;
+-- (Egy letiltást az admin törölhet – ez nem könyvelési adat, nem kell megőrizni.)
 
 
 -- =====================================================================

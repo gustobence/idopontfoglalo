@@ -33,6 +33,9 @@ A szalon adatai még **tesztadatok** (`lib/salon.ts`), a valódiak később ker�
   (`ADMIN_JELSZO_HASH`) és a sütialáíró kulcs (`MUNKAMENET_TITOK`) van – beállítás: `npm run admin:jelszo`.
   Minden admin Server Action elején újra ellenőrizni kell a bejelentkezést. A sütit mindig elsőként olvasd
   (különben a build statikusra "süti" az oldalt).
+- Letiltott időszakok (`feature/idoszak-letiltas`): `letiltasok` tábla, admin: `/admin/letiltasok`. A szabad időpontok
+  számításához a letiltások napokra bontva, "foglalásként" kerülnek be (`letiltottSavok`), az ok nélkül.
+  Meglévő adatbázison: `db/migracio-03-letiltasok.sql`.
 - E-mail-értesítés (`feature/email-ertesites`): Brevo API (`lib/email.ts`), szövegek: `lib/emailSablonok.ts`.
   Sikeres mentés után `after()`-ben megy ki (szalon értesítő + vendég visszaigazolás); hiba esetén a foglalás érvényes marad.
   Beállítás: `BREVO_API_KULCS`, `EMAIL_FELADO`, `EMAIL_SZALON_ERTESITES` – ha bármelyik hiányzik, nincs levél.
@@ -47,7 +50,7 @@ A szalon adatai még **tesztadatok** (`lib/salon.ts`), a valódiak később ker�
 - Automatikus törlés (`feature/adat-torles`): admin-megnyitáskor a foglalt időpont után `FOGLALAS_MEGORZES_NAP` (365)
   nappal a név/telefon "(törölve)", az e-mail/megjegyzés üres lesz (`regiFoglalasokAnonimizalasa`). A sor megmarad.
   Számlázás beolvasztásakor: a számlázási cím oszlopait (szamla_irsz/telepules/cim) is törölni kell-e – dönteni.
-- Hátra van: adatkezelési tájékoztató, élesítés (saját domaines feladó + Brevo domain-hitelesítés).
+- Hátra van: élesítés (saját domaines feladó + Brevo domain-hitelesítés).
 
 ## Parancsok
 
