@@ -23,7 +23,7 @@ import {
   foglalasBizonylathoz,
   bizonylatLefoglalasa,
   bizonylatEredmeny,
-  keziNyugtaRogzitese,
+  keziBizonylatRogzitese,
   bizonytalanLezarasa,
 } from "@/lib/adatbazis";
 import { bizonylatKiallitas, szamlazasBeallitva, bizonylatAzonosito } from "@/lib/szamlazas";
@@ -311,10 +311,11 @@ export async function bizonytalanLezarasAction(bemenet: unknown): Promise<Bizony
 }
 
 // =====================================================================
-// Kézi (papír) nyugta rögzítése – a Számlázz.hu-hoz NEM megy kérés
+// Kézi bizonylat rögzítése (papír nyugta, vagy kézzel a Számlázz.hu-ban kiállított
+// nyugta / számla) – a program csak feljegyzi, a Számlázz.hu-hoz NEM megy kérés
 // =====================================================================
 
-export async function keziNyugtaRogzitesAction(bemenet: unknown): Promise<BizonylatEredmeny> {
+export async function keziBizonylatRogzitesAction(bemenet: unknown): Promise<BizonylatEredmeny> {
   // 1. Bejelentkezés – mindig ELSŐKÉNT
   if (!(await bejelentkezve())) {
     return { ok: false, uzenet: "Lejárt a bejelentkezés. Kérlek, lépj be újra." };
@@ -326,9 +327,14 @@ export async function keziNyugtaRogzitesAction(bemenet: unknown): Promise<Bizony
   const osszegFt = b?.osszegFt;
   const fizmod = b?.fizmod;
   const sorszam = b?.sorszam;
+  const tipus = b?.tipus;
   if (typeof id !== "number" || !Number.isInteger(id) || id <= 0) {
     return { ok: false, uzenet: "Hibás azonosító." };
   }
+  if (tipus !== "kezi_nyugta" && tipus !== "kezi_szamla") {
+    return { ok: false, uzenet: "Hibás bizonylattípus." };
+  }
+  const nev = tipus === "kezi_szamla" ? "számla" : "nyugta";
   if (typeof osszegFt !== "number" || !Number.isInteger(osszegFt) || osszegFt < 1 || osszegFt > MAX_OSSZEG_FT) {
     return { ok: false, uzenet: "Az összeg 1 és 1 000 000 Ft közötti egész szám lehet." };
   }
@@ -336,7 +342,7 @@ export async function keziNyugtaRogzitesAction(bemenet: unknown): Promise<Bizony
     return { ok: false, uzenet: "Válassz fizetési módot (készpénz vagy átutalás)." };
   }
   if (typeof sorszam !== "string" || sorszam.trim().length > 50) {
-    return { ok: false, uzenet: "A nyugta sorszáma legfeljebb 50 karakter lehet." };
+    return { ok: false, uzenet: `A ${nev} sorszáma legfeljebb 50 karakter lehet.` };
   }
   if (!vanAdatbazis) {
     return { ok: false, uzenet: "Nincs adatbázis beállítva (tesztüzem)." };
@@ -346,16 +352,16 @@ export async function keziNyugtaRogzitesAction(bemenet: unknown): Promise<Bizony
     // 3. Létező, aktív, már lezajlott foglalás?
     const foglalas = await foglalasBizonylathoz(id);
     if (!foglalas) {
-      return { ok: false, uzenet: "Ehhez a foglaláshoz most nem rögzíthető nyugta (lemondva, vagy még nem kezdődött el)." };
+      return { ok: false, uzenet: `Ehhez a foglaláshoz most nem rögzíthető ${nev} (lemondva, vagy még nem kezdődött el).` };
     }
     // 4. Rögzítés (ha már van bizonylat, nem sikerül → nincs két bizonylat egy foglaláshoz)
-    const sikerult = await keziNyugtaRogzitese({ foglalasId: id, fizmod, osszegFt, sorszam });
+    const sikerult = await keziBizonylatRogzitese({ foglalasId: id, tipus, fizmod, osszegFt, sorszam });
     refresh();
     return sikerult
-      ? { ok: true, uzenet: "Kézi nyugta rögzítve." }
+      ? { ok: true, uzenet: `Kézi ${nev} rögzítve.` }
       : { ok: false, uzenet: "Ehhez a foglaláshoz már van bizonylat, vagy épp most készül." };
   } catch (hiba) {
-    hibaNaplo("Kézi nyugta rögzítése sikertelen", hiba);
+    hibaNaplo("Kézi bizonylat rögzítése sikertelen", hiba);
     return { ok: false, uzenet: "Váratlan hiba történt. Kérlek, próbáld újra." };
   }
 }

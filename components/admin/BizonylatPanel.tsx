@@ -6,7 +6,7 @@
 // A gomb itt csak kényelmi védelem (amíg fut, nem lehet újra megnyomni) – a valódi védelem a szerveren van.
 
 import { useState, useTransition } from "react";
-import { bizonylatKiallitasa, keziNyugtaRogzitesAction, bizonytalanLezarasAction } from "@/app/admin/actions";
+import { bizonylatKiallitasa, keziBizonylatRogzitesAction, bizonytalanLezarasAction } from "@/app/admin/actions";
 import type { AdminBizonylat } from "@/lib/adatbazis";
 
 type Props = {
@@ -22,14 +22,15 @@ type Props = {
   vanEmail: boolean;
 };
 
-// "szamlazz" = a Számlázz.hu állítja ki,  "kezi" = papír nyugtát adtál a nyugtatömbből
+// "szamlazz" = a program a Számlázz.hu-val állítja ki,
+// "kezi" = a szalon maga adta ki (papír nyugta, vagy kézzel a Számlázz.hu-ban), a program csak rögzíti
 type Mod = "szamlazz" | "kezi";
 
-const TIPUS_NEV = { szamla: "Számla", nyugta: "Nyugta", kezi_nyugta: "Kézi nyugta" } as const;
+const TIPUS_NEV = { szamla: "Számla", nyugta: "Nyugta", kezi_nyugta: "Kézi nyugta", kezi_szamla: "Kézi számla" } as const;
 
 export default function BizonylatPanel({ id, alapOsszegFt, szamlatKer, bizonylat, eles, szamlazzBe, vanEmail }: Props) {
   const [nyitva, setNyitva] = useState(false);
-  // Számla csak a Számlázz.hu-val készülhet; nyugtánál választható a kézi is
+  // Ha van Számlázz.hu, az az alapértelmezett; kézi rögzítés mindig választható
   const [mod, setMod] = useState<Mod>(szamlazzBe ? "szamlazz" : "kezi");
   const [sorszam, setSorszam] = useState("");
   const [osszeg, setOsszeg] = useState(String(alapOsszegFt));
@@ -41,7 +42,7 @@ export default function BizonylatPanel({ id, alapOsszegFt, szamlatKer, bizonylat
   if (bizonylat?.statusz === "kesz") {
     return (
       <div className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800 ring-1 ring-emerald-100">
-        ✓ {TIPUS_NEV[bizonylat.tipus]} {bizonylat.tipus === "kezi_nyugta" ? "rögzítve" : "kiállítva"}
+        ✓ {TIPUS_NEV[bizonylat.tipus]} {bizonylat.tipus === "kezi_nyugta" || bizonylat.tipus === "kezi_szamla" ? "rögzítve" : "kiállítva"}
         {bizonylat.bizonylatszam && (
           <>
             : <strong>{bizonylat.bizonylatszam}</strong>
@@ -65,9 +66,9 @@ export default function BizonylatPanel({ id, alapOsszegFt, szamlatKer, bizonylat
   }
 
   const tipus = szamlatKer ? "számla" : "nyugta";
-  // Számlát kért, de nincs Számlázz.hu → itt nem lehet kiállítani
-  const nemLehet = szamlatKer && !szamlazzBe;
-  const kezi = !szamlatKer && mod === "kezi";
+  // Számlázz.hu nélkül csak kézi rögzítés lehetséges
+  const nemLehet = mod === "szamlazz" && !szamlazzBe;
+  const kezi = mod === "kezi";
   const osszegSzam = Number(osszeg);
   const osszegJo = Number.isInteger(osszegSzam) && osszegSzam >= 1 && osszegSzam <= 1_000_000;
 
@@ -75,11 +76,11 @@ export default function BizonylatPanel({ id, alapOsszegFt, szamlatKer, bizonylat
     if (!fizmod || !osszegJo) return;
     const fizmodSzoveg = fizmod === "keszpenz" ? "készpénz" : "átutalás";
 
-    // Kézi nyugta: csak rögzítjük, hogy papír nyugtát adtál – a Számlázz.hu-hoz nem megy semmi
+    // Kézi bizonylat: csak rögzítjük, hogy a szalon kiadta – a Számlázz.hu-hoz nem megy semmi
     if (kezi) {
       if (
         !window.confirm(
-          `Kézi (papír) nyugtát rögzítesz: ${osszegSzam.toLocaleString("hu-HU")} Ft, ${fizmodSzoveg}` +
+          `Kézi ${tipus}t rögzítesz: ${osszegSzam.toLocaleString("hu-HU")} Ft, ${fizmodSzoveg}` +
             (sorszam.trim() ? `, sorszám: ${sorszam.trim()}` : "") +
             `
 
@@ -90,7 +91,13 @@ Utána ehhez a foglaláshoz már nem lehet más bizonylatot kiállítani.`
       }
       setUzenet(null);
       inditas(async () => {
-        const e = await keziNyugtaRogzitesAction({ id, osszegFt: osszegSzam, fizmod, sorszam });
+        const e = await keziBizonylatRogzitesAction({
+          id,
+          tipus: szamlatKer ? "kezi_szamla" : "kezi_nyugta",
+          osszegFt: osszegSzam,
+          fizmod,
+          sorszam,
+        });
         setUzenet({ ok: e.ok, szoveg: e.uzenet });
         if (e.ok) setNyitva(false);
       });
@@ -155,16 +162,19 @@ Utána ehhez a foglaláshoz már nem lehet más bizonylatot kiállítani.`
               </>
             )}
           </p>
-          {nemLehet && (
-            <p className="text-sm text-rose-700">
-              A Számlázz.hu nincs beállítva, ezért számla itt nem állítható ki.
+          {/* Számlázz.hu nélkül: a szalon maga állítja ki, itt csak rögzíti */}
+          {!szamlazzBe && (
+            <p className="text-sm text-stone-600">
+              {szamlatKer
+                ? "Állítsd ki a számlát a Számlázz.hu-ban a vendég számlázási címére, majd itt rögzítsd, hogy kész."
+                : "Add ki a nyugtát (papíron vagy a Számlázz.hu-ban), majd itt rögzítsd, hogy kész."}
             </p>
           )}
 
-          {/* Nyugtánál: Számlázz.hu vagy kézi (papír) nyugta */}
-          {!szamlatKer && (
+          {/* Számlázz.hu (a program állítja ki) vagy kézi (a szalon adta ki, itt csak rögzítjük) */}
+          {szamlazzBe && (
             <fieldset className="text-sm">
-              <legend className="font-medium text-stone-700">Nyugta módja</legend>
+              <legend className="font-medium text-stone-700">{szamlatKer ? "Számla" : "Nyugta"} módja</legend>
               <div className="mt-1 flex flex-wrap gap-4">
                 <label className={`flex items-center gap-2 ${szamlazzBe ? "" : "opacity-50"}`}>
                   <input
@@ -185,14 +195,14 @@ Utána ehhez a foglaláshoz már nem lehet más bizonylatot kiállítani.`
                     onChange={() => setMod("kezi")}
                     className="accent-rose-600"
                   />
-                  Kézi (papír) nyugtát adtam
+                  {szamlatKer ? "A számlát kézzel kiállítottam (a Számlázz.hu-ban)" : "Kézi nyugtát adtam (papíron vagy a Számlázz.hu-ban)"}
                 </label>
               </div>
             </fieldset>
           )}
           {kezi && (
             <label className="block text-sm">
-              <span className="font-medium text-stone-700">A papír nyugta sorszáma (nem kötelező)</span>
+              <span className="font-medium text-stone-700">A {tipus} sorszáma (nem kötelező)</span>
               <input
                 value={sorszam}
                 maxLength={50}
@@ -249,7 +259,7 @@ Utána ehhez a foglaláshoz már nem lehet más bizonylatot kiállítani.`
               {folyamatban
                 ? "Mentés…"
                 : kezi
-                  ? "Kézi nyugta rögzítése"
+                  ? `Kézi ${tipus} rögzítése`
                   : `${tipus[0].toUpperCase()}${tipus.slice(1)} kiállítása${vanEmail ? " és küldése" : ""}`}
             </button>
             <button

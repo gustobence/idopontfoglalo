@@ -57,6 +57,8 @@ A szolgáltatások, árak, időtartamok és a nyitvatartás (H–P 9–18, az ut
   Meglévő adatbázison: `db/migracio-02-szamlazas.sql`. Kulcs: `SZAMLAZZ_AGENT_KULCS` a .env.local-ban.
   Nyugta e-mailben csak ha van e-mail-cím. Kézi (papír) nyugta rögzíthető (`tipus = 'kezi_nyugta'`,
   Számlázz.hu nélkül, `db/migracio-06-kezi-nyugta.sql`) – ez is "a bizonylat", második nem állítható ki.
+  Kézzel (a Számlázz.hu-ban) kiállított számla is rögzíthető (`tipus = 'kezi_szamla'`, `db/migracio-08-kezi-szamla.sql`).
+  Indulás: Számla Agent NÉLKÜL (havidíjas) – a szalon kézzel állítja ki, az adminban csak rögzíti.
 - Élesítés előtti javítások (`feature/elesites-elott`, `db/migracio-07-elesites-elott.sql`):
   - nyilvános foglalás: IP-nkénti korlát (`foglalasi_probak`, 5/óra), "csapda" mező (`honlap`), vendégenként max. 3 nyitott foglalás;
   - az adatokat a szerver kitakarítva menti (`adatokTisztitasa`: egységes telefonszám, vezérlőkarakterek nélkül);

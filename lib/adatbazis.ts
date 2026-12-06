@@ -56,7 +56,8 @@ export type AdminFoglalas = {
   bizonylat: AdminBizonylat | null;
 };
 
-export type BizonylatTipus = "szamla" | "nyugta" | "kezi_nyugta";
+export type BizonylatTipus = "szamla" | "nyugta" | "kezi_nyugta" | "kezi_szamla";
+export type KeziBizonylatTipus = "kezi_nyugta" | "kezi_szamla";
 // 'bizonytalan': a Számlázz.hu-hívás nem ért rendesen véget (vagy a Számlázz.hu szerint már van ilyen
 // bizonylat) – NEM tudjuk, elkészült-e. Amíg az admin meg nem nézi a Számlázz.hu-ban, se új kiállítás,
 // se kézi nyugta nem indítható (különben két bizonylat lehetne egy foglaláshoz).
@@ -649,13 +650,15 @@ export async function bizonylatEredmeny(
   `;
 }
 
-// Kézi (papír) nyugta rögzítése: a szalon a nyugtatömbből adott nyugtát, a Számlázz.hu-hoz nem megy kérés.
+// Kézi bizonylat rögzítése: a szalon maga adta ki a nyugtát (papíron) vagy a számlát / nyugtát
+// (kézzel a Számlázz.hu-ban) – a program csak feljegyzi, a Számlázz.hu-hoz nem megy kérés.
 // Ugyanaz a dupla-tiltás, mint fent: csak akkor sikerül, ha a foglaláshoz még nincs bizonylat
 // (vagy az előző Számlázz.hu-próba hibával zárult). Rögtön 'kesz' állapotba kerül.
-// sorszam: a papír nyugta sorszáma (nem kötelező, üres = nincs megadva).
+// sorszam: a bizonylat sorszáma (nem kötelező, üres = nincs megadva).
 // Visszatérési érték: true, ha sikerült rögzíteni.
-export async function keziNyugtaRogzitese(b: {
+export async function keziBizonylatRogzitese(b: {
   foglalasId: number;
+  tipus: KeziBizonylatTipus;
   fizmod: "keszpenz" | "atutalas";
   osszegFt: number;
   sorszam: string;
@@ -664,9 +667,9 @@ export async function keziNyugtaRogzitese(b: {
   const sorszam = b.sorszam.trim() || null;
   const sorok = await sql`
     INSERT INTO bizonylatok (foglalas_id, tipus, fizmod, osszeg_ft, statusz, bizonylatszam)
-    VALUES (${b.foglalasId}, 'kezi_nyugta', ${b.fizmod}, ${b.osszegFt}::int, 'kesz', ${sorszam})
+    VALUES (${b.foglalasId}, ${b.tipus}, ${b.fizmod}, ${b.osszegFt}::int, 'kesz', ${sorszam})
     ON CONFLICT (foglalas_id) DO UPDATE
-      SET tipus = 'kezi_nyugta', fizmod = EXCLUDED.fizmod, osszeg_ft = EXCLUDED.osszeg_ft,
+      SET tipus = EXCLUDED.tipus, fizmod = EXCLUDED.fizmod, osszeg_ft = EXCLUDED.osszeg_ft,
           statusz = 'kesz', bizonylatszam = EXCLUDED.bizonylatszam, uzenet = NULL, frissitve = now()
       WHERE bizonylatok.statusz = 'hiba'
     RETURNING id
