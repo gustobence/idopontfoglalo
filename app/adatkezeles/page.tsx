@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { szalon } from "@/lib/salon";
 import { adatkezelo, adatfeldolgozok, FOGLALAS_MEGORZES, HATALYOS } from "@/lib/adatkezeles";
+import { JogiLablec } from "@/components/JogiOldal";
 import { LEMONDAS_HATARIDO_ORA } from "@/lib/lemondoKod";
 
 export const metadata: Metadata = {
@@ -195,7 +196,7 @@ export default function AdatkezelesOldal() {
         </Fejezet>
       </main>
 
-      <footer className="border-t border-stone-200 px-4 py-6 text-center text-sm text-stone-500">© {szalon.nev}</footer>
+      <JogiLablec />
     </>
   );
 }

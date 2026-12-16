@@ -108,7 +108,7 @@ export function ellenorizAdatok(bemenet: FoglalasiAdatok): Hibak {
   }
 
   if (!bemenet.hozzajarulas) {
-    hibak.hozzajarulas = "A foglaláshoz jelöld be, hogy elolvastad az adatkezelési tájékoztatót.";
+    hibak.hozzajarulas = "A foglaláshoz jelöld be, hogy elfogadod az ÁSZF-et és elolvastad az adatkezelési tájékoztatót.";
   }
 
   return hibak;

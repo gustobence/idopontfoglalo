@@ -613,8 +613,12 @@ export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }
                     className="mt-0.5 h-4 w-4 accent-rose-600"
                   />
                   <span>
-                    Elolvastam az{" "}
-                    {/* új fülön nyílik, hogy a kitöltött űrlap ne vesszen el */}
+                    Elfogadom az{" "}
+                    {/* új fülön nyílnak, hogy a kitöltött űrlap ne vesszen el */}
+                    <a href="/aszf" target="_blank" className="text-rose-700 underline">
+                      ÁSZF-et
+                    </a>
+                    , és elolvastam az{" "}
                     <a href="/adatkezeles" target="_blank" className="text-rose-700 underline">
                       adatkezelési tájékoztatót
                     </a>

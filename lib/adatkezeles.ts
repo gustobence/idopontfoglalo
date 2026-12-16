@@ -42,6 +42,24 @@ function tarhely() {
       };
 }
 
+// A tárhelyszolgáltató elérhetősége – az impresszumba kötelező (Ektv. 4. §).
+// Forrás: a szolgáltatók adatvédelmi nyilatkozata (netlify.com/privacy, vercel.com/legal/privacy-policy).
+export function tarhelySzolgaltato() {
+  return process.env.TARHELY?.trim().toLowerCase() === "netlify"
+    ? {
+        nev: "Netlify, Inc.",
+        cim: "101 2nd Street, San Francisco, CA 94105, USA",
+        email: "privacy@netlify.com",
+        web: "https://www.netlify.com",
+      }
+    : {
+        nev: "Vercel Inc.",
+        cim: "440 N Barranca Avenue #4133, Covina, CA 91723, USA",
+        email: "privacy@vercel.com",
+        web: "https://vercel.com",
+      };
+}
+
 // Adatfeldolgozók: akik a szalon megbízásából technikailag kezelik az adatokat.
 // ⚠ Élesítés előtt ellenőrizni: a tárhely (ha nem a Vercel lesz) és a szolgáltatók aktuális adatai.
 export const adatfeldolgozok: { nev: string; feladat: string; hol: string; web: string }[] = [

@@ -68,6 +68,7 @@ export const demoUzem = !process.env.NEXT_PUBLIC_SZALON_NEV;
 export const foglalasiSzabalyok = {
   foglalhatoNapok: 60, // ennyi napra előre lehet foglalni
   minElorePerc: 120, // legalább ennyi perccel előre
+  maxNyitottFoglalas: 3, // egy vendégnek (telefon / e-mail) egyszerre ennyi nyitott foglalása lehet
 };
 
 // --- Árlista ---

@@ -1,13 +1,13 @@
 // A kezdőlap. Ez egy Server Component: a szerveren készül el HTML-lé.
 // Az interaktív részek (kattintás, idő, görgetés) külön, "use client" komponensekben vannak
 // a components/ mappában – így csak azok futnak a böngészőben, amiknek muszáj.
-import Link from "next/link";
 import { szalon } from "@/lib/salon";
 import Megjelenes from "@/components/Megjelenes";
 import SzolgaltatasValaszto from "@/components/SzolgaltatasValaszto";
 import Nyitvatartas from "@/components/Nyitvatartas";
 import JoTudni from "@/components/JoTudni";
 import { terkepLink } from "@/lib/emailSablonok";
+import { JogiLablec } from "@/components/JogiOldal";
 
 const telefonLink = `tel:${szalon.telefon.replace(/[^+0-9]/g, "")}`;
 
@@ -141,21 +141,17 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="border-t border-stone-200 px-4 py-6 text-center text-sm text-stone-500">
-        {/* Mobilon nincs felső menü – a fontos adatok itt is megvannak */}
-        <p>
-          {szalon.cim} ·{" "}
-          <a href={telefonLink} className="hover:text-rose-600">
-            {szalon.telefon}
-          </a>
-        </p>
-        <p className="mt-2">
-          © {szalon.nev} ·{" "}
-          <Link href="/adatkezeles" className="hover:text-rose-600">
-            Adatkezelési tájékoztató
-          </Link>
-        </p>
-      </footer>
+      {/* Mobilon nincs felső menü – a fontos adatok itt is megvannak */}
+      <JogiLablec
+        elotte={
+          <p>
+            {szalon.cim} ·{" "}
+            <a href={telefonLink} className="hover:text-rose-600">
+              {szalon.telefon}
+            </a>
+          </p>
+        }
+      />
     </>
   );
 }

@@ -32,7 +32,7 @@ import { ujLemondoKod, lemondasLink } from "@/lib/lemondoKod";
 
 // Visszaélés elleni korlátok (a naptár "betelítése", kéretlen levelek küldetése ellen):
 const MAX_FOGLALAS_IP_ORANKENT = 5; // egy IP-címről óránként legfeljebb ennyi foglalás
-const MAX_AKTIV_FOGLALAS_VENDEGENKENT = 3; // egy vendégnek (telefon / e-mail) egyszerre ennyi nyitott foglalása lehet
+const MAX_AKTIV_FOGLALAS_VENDEGENKENT = foglalasiSzabalyok.maxNyitottFoglalas; // (az ÁSZF is ezt írja ki)
 
 const ALTALANOS_HIBA =
   "Váratlan hiba történt, a foglalás nem mentődött el. Kérlek, próbáld újra, vagy hívd a szalont.";

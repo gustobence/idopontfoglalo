@@ -48,6 +48,8 @@ A szolgáltatások, árak, időtartamok és a nyitvatartás (H–P 9–18, az ut
   nincs "2 órával előre" szabály, az e-mail nem kötelező (`''`, `db/migracio-05-email-nem-kotelezo.sql`); ha van e-mail,
   a vendég visszaigazolást kap lemondó linkkel. Ilyen foglaláshoz nyugta állítható ki (e-mail nélkül nem küldi).
 - Adatkezelési tájékoztató: `/adatkezeles`, adatok: `lib/adatkezeles.ts`, az adatkezelő `ADATKEZELO_*` a `.env.local`-ban.
+- Impresszum (`/impresszum`) és ÁSZF (`/aszf`, TERVEZET – jogi átnézés kell): közös keret `components/JogiOldal.tsx`.
+  Az ÁSZF az árlistát és a foglalási/lemondási szabályokat a programból veszi; a tárhely adatai a `TARHELY` szerint.
 - Automatikus törlés (`feature/adat-torles`): admin-megnyitáskor a foglalt időpont után `FOGLALAS_MEGORZES_NAP` (365)
   nappal a név/telefon "(törölve)", az e-mail/megjegyzés üres lesz (`regiFoglalasokAnonimizalasa`). A sor megmarad.
   A számlázási cím is törlődik (a számla a Számlázz.hu-nál 8 évig megmarad).
@@ -69,7 +71,7 @@ A szolgáltatások, árak, időtartamok és a nyitvatartás (H–P 9–18, az ut
   - IP-cím: `lib/ip.ts` (`IP_FEJLEC`, Vercelen automatikus); a szalon címe/telefonja: `NEXT_PUBLIC_SZALON_CIM/_TELEFON`;
   - admin: kivételes időpont (utólag / nyitvatartáson kívül), lemondáskor a vendég e-mailt kap, figyelmeztetés hiányzó beállításra.
 - Hátra van: tárhely (Netlify; a Vercel Hobby nem kereskedelmi), saját domain (megvan a név, a `.env.local`-ban
-  az `OLDAL_URL`), domaines feladó a Brevóban, időzítő beállítása, jogi átnézés (ÁSZF, impresszum). Nyitvatartás és szolgáltatások szerkesztése az adminban még nincs.
+  az `OLDAL_URL`), domaines feladó a Brevóban, időzítő beállítása, jogi átnézés (ÁSZF-tervezet, impresszum). Nyitvatartás és szolgáltatások szerkesztése az adminban még nincs.
 
 ## Parancsok
 
