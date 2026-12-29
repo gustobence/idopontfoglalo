@@ -63,6 +63,7 @@ test("a letiltott sáv foglalásként viselkedik: nem kínálunk fel időpontot 
     zaras: "18:00",
   }));
   const szabad = szabadIdopontok({
+    napVege: "20:00",
     datum: "2026-12-10",
     idotartamPerc: 60,
     nyitvatartas: nyitva,

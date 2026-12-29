@@ -21,7 +21,7 @@ Admin (jelszóval védve): foglalások napi listája, lemondás, időszakok leti
 
 Szándékosan kimarad az első verzióból: online fizetés, SMS, több munkatárs.
 
-A szolgáltatások, árak, időtartamok és a nyitvatartás (H–P 9–18, az utolsó kezdés 18:00) a `lib/salon.ts`-ben
+A szolgáltatások, árak, időtartamok és a nyitvatartás (H–P 9–18, az utolsó kezdés 18:00, de 20:00-ig mindennek véget kell érnie: `napVege`) a `lib/salon.ts`-ben
 **végleges** adatok. A név, cím, telefonszám a `.env.local`-ban van.
 
 ## Jelenlegi állapot
@@ -75,7 +75,7 @@ A szolgáltatások, árak, időtartamok és a nyitvatartás (H–P 9–18, az ut
 
 ## Parancsok
 
-- `npm run dev` – fejlesztői szerver, `npm test` – automatikus tesztek (`lib/*.test.ts`, 74 db),
+- `npm run dev` – fejlesztői szerver, `npm test` – automatikus tesztek (`lib/*.test.ts`, 78 db),
   `npm run lint`, `npm run build` – ellenőrzések.
 - `npm run db:setup` (első adatbázis-beállítás), `npm run db:check` (kapcsolat + foglalások),
   `npm run db:utkozes-proba` (egyidejű dupla foglalás próbája), `npm run admin:jelszo` (admin jelszó).

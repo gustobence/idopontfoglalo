@@ -95,6 +95,7 @@ export async function adminFoglalasFelvetele(bemenet: unknown): Promise<AdminFog
     const szabad =
       datum <= utolsoNap &&
       szabadIdopontok({
+        napVege: foglalasiSzabalyok.napVege,
         datum,
         idotartamPerc: osszes.idotartamPerc,
         nyitvatartas,

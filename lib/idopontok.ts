@@ -93,6 +93,7 @@ export type SzabadIdopontBemenet = {
   datum: string; // melyik napra keresünk
   idotartamPerc: number; // a választott szolgáltatás hossza
   nyitvatartas: NyitvatartasNap[];
+  napVege: string; // pl. "20:00" – eddigre minden szolgáltatásnak véget kell érnie
   foglalasok: Foglalas[]; // a már meglévő foglalások
   most: { datum: string; perc: number }; // a mostani nap és időpont (percben)
   minElooPerc: number; // legalább ennyi idővel előre lehet foglalni
@@ -108,6 +109,7 @@ export function szabadIdopontok(b: SzabadIdopontBemenet): string[] {
 
   const nyitas = idoPercben(nap.nyitas);
   const zaras = idoPercben(nap.zaras);
+  const napVege = idoPercben(b.napVege);
 
   // 3. Az adott nap foglalásai, percekre átváltva: mettől meddig foglalt
   const foglaltSavok = b.foglalasok
@@ -124,11 +126,13 @@ export function szabadIdopontok(b: SzabadIdopontBemenet): string[] {
   const eredmeny: string[] = [];
   // 5. Végigmegyünk a lehetséges kezdési időpontokon nyitástól.
   //    Az utolsó kezdés a zárás időpontja (pl. 18:00): a szolgáltatás záráson túl is tarthat,
-  //    a szalon kérése szerint. (Ha előtte véget kellene érnie: kezd + b.idotartamPerc <= zaras.)
+  //    de a nap végéig (pl. 20:00) be kell fejeződnie. Hosszú szolgáltatásnál ezért korábban van az utolsó kezdés.
   for (let kezd = nyitas; kezd <= zaras; kezd += IDOPONT_LEPES_PERC) {
     if (kezd < legkorabbi) continue;
 
     const veg = kezd + b.idotartamPerc;
+    if (veg > napVege) break; // a későbbi kezdések még később érnének véget
+
     // Két időszak akkor ütközik, ha az egyik a másik vége előtt kezdődik, ÉS fordítva.
     // (Ha az egyik pont akkor kezdődik, amikor a másik véget ér, az nem ütközés.)
     const utkozik = foglaltSavok.some((f) => kezd < f.veg && f.kezd < veg);

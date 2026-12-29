@@ -110,6 +110,10 @@ export default function AszfOldal() {
             Egy vendégnek egyszerre legfeljebb {foglalasiSzabalyok.maxNyitottFoglalas} nyitott online foglalása lehet;
             további időpontot telefonon lehet kérni.
           </li>
+          <li>
+            Csak olyan kezdési időpont foglalható online, amellyel a szolgáltatás (díszítéssel együtt){" "}
+            {foglalasiSzabalyok.napVege}-ig befejeződik.
+          </li>
           <li>Időpontot telefonon is lehet foglalni; erre is ezek a feltételek vonatkoznak.</li>
         </ul>
       </Fejezet>

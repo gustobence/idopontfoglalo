@@ -33,6 +33,7 @@ function bemenet(valtozas: Partial<SzabadIdopontBemenet>): SzabadIdopontBemenet 
     datum: HETFO,
     idotartamPerc: 60,
     nyitvatartas,
+    napVege: "20:00",
     foglalasok: [],
     most: { datum: "2026-11-13", perc: 8 * 60 },
     minElooPerc: 120,
@@ -59,6 +60,13 @@ test("hosszú szolgáltatás is kezdhető záráskor (záráson túl tarthat)", 
   const idopontok = szabadIdopontok(bemenet({ idotartamPerc: 120 }));
   assert.equal(idopontok.at(-1), "17:00"); // 17:00 + 120 perc = 19:00
   assert.ok(!idopontok.includes("17:30"), "zárás után már nem lehet kezdeni");
+});
+
+test("a nap végéig (20:00) minden szolgáltatásnak be kell fejeződnie", () => {
+  const utolso = (idotartamPerc: number) => szabadIdopontok(bemenet({ idotartamPerc })).at(-1);
+  assert.equal(utolso(180), "17:00"); // pont 20:00-kor ér véget – ez még jó
+  assert.equal(utolso(190), "16:30"); // 17:00-tól 20:10-ig tartana
+  assert.equal(utolso(270), "15:30");
 });
 
 test("meglévő foglalással ütköző időpontokat kihagyja", () => {

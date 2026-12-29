@@ -10,6 +10,7 @@ export type Kategoria = {
   nev: string;
   leiras: string;
   valtozatMagyarazat?: string; // pl. mit jelent az S / M / L (a "?" = nem kötelező)
+  diszitesNelkul?: boolean; // true = ehhez nem kérhető díszítés (pl. eltávolítás)
 };
 
 // Egy konkrét, foglalható szolgáltatás (pl. "Épített műköröm – M méret")
@@ -66,6 +67,7 @@ export const demoUzem = !process.env.NEXT_PUBLIC_SZALON_NEV;
 
 // Foglalási szabályok – a böngésző és a szerver is ezeket használja
 export const foglalasiSzabalyok = {
+  napVege: "20:00", // eddigre minden szolgáltatásnak (díszítéssel együtt) véget kell érnie
   foglalhatoNapok: 60, // ennyi napra előre lehet foglalni
   minElorePerc: 120, // legalább ennyi perccel előre
   maxNyitottFoglalas: 3, // egy vendégnek (telefon / e-mail) egyszerre ennyi nyitott foglalása lehet
@@ -80,6 +82,7 @@ export const kategoriak: Kategoria[] = [
     id: "gellakk",
     nev: "Géllakk",
     leiras: "Tartós, fényes szín a saját körmödre.",
+    valtozatMagyarazat: "A méret a köröm hosszát jelöli: S – rövid, M – közepes.",
   },
   {
     id: "epites",
@@ -93,20 +96,31 @@ export const kategoriak: Kategoria[] = [
     leiras: "A meglévő műköröm felújítása, a kinövés pótlása.",
     valtozatMagyarazat: MERET_MAGYARAZAT,
   },
+  {
+    id: "eltavolitas",
+    nev: "Eltávolítás",
+    leiras: "A régi géllakk vagy műköröm leszedése.",
+    diszitesNelkul: true,
+  },
 ];
 
+// Az időtartam a naptárban lefoglalt idő (díszítés nélkül).
 export const szolgaltatasok: Szolgaltatas[] = [
   // Géllakk
-  { id: "gellakk-alap", kategoriaId: "gellakk", nev: "Alap géllakk", valtozat: "Alap géllakk", idotartamPerc: 60, arFt: 6000 },
-  { id: "gellakk-erositett", kategoriaId: "gellakk", nev: "Erősített géllakk", valtozat: "Erősített géllakk", idotartamPerc: 75, arFt: 6500 },
+  { id: "gellakk-alap", kategoriaId: "gellakk", nev: "Alap géllakk", valtozat: "Alap géllakk", idotartamPerc: 90, arFt: 6500 },
+  { id: "gellakk-erositett-s", kategoriaId: "gellakk", nev: "Erősített géllakk – S méret", valtozat: "Erősített – S méret", idotartamPerc: 90, arFt: 7000 },
+  { id: "gellakk-erositett-m", kategoriaId: "gellakk", nev: "Erősített géllakk – M méret", valtozat: "Erősített – M méret", idotartamPerc: 90, arFt: 7500 },
   // Épített műköröm
-  { id: "epites-s", kategoriaId: "epites", nev: "Épített műköröm – S méret", valtozat: "S méret", idotartamPerc: 120, arFt: 8000 },
-  { id: "epites-m", kategoriaId: "epites", nev: "Épített műköröm – M méret", valtozat: "M méret", idotartamPerc: 135, arFt: 9000 },
-  { id: "epites-l", kategoriaId: "epites", nev: "Épített műköröm – L méret", valtozat: "L méret", idotartamPerc: 150, arFt: 10000 },
+  { id: "epites-s", kategoriaId: "epites", nev: "Épített műköröm – S méret", valtozat: "S méret", idotartamPerc: 180, arFt: 8500 },
+  { id: "epites-m", kategoriaId: "epites", nev: "Épített műköröm – M méret", valtozat: "M méret", idotartamPerc: 180, arFt: 9500 },
+  { id: "epites-l", kategoriaId: "epites", nev: "Épített műköröm – L méret", valtozat: "L méret", idotartamPerc: 210, arFt: 10500 },
   // Töltés
-  { id: "toltes-s", kategoriaId: "toltes", nev: "Töltés – S méret", valtozat: "S méret", idotartamPerc: 90, arFt: 7500 },
-  { id: "toltes-m", kategoriaId: "toltes", nev: "Töltés – M méret", valtozat: "M méret", idotartamPerc: 105, arFt: 8000 },
-  { id: "toltes-l", kategoriaId: "toltes", nev: "Töltés – L méret", valtozat: "L méret", idotartamPerc: 120, arFt: 9000 },
+  { id: "toltes-s", kategoriaId: "toltes", nev: "Töltés – S méret", valtozat: "S méret", idotartamPerc: 180, arFt: 8000 },
+  { id: "toltes-m", kategoriaId: "toltes", nev: "Töltés – M méret", valtozat: "M méret", idotartamPerc: 180, arFt: 9000 },
+  { id: "toltes-l", kategoriaId: "toltes", nev: "Töltés – L méret", valtozat: "L méret", idotartamPerc: 210, arFt: 10000 },
+  // Eltávolítás
+  { id: "eltavolitas-gellakk", kategoriaId: "eltavolitas", nev: "Géllakk eltávolítás", valtozat: "Géllakk eltávolítás", idotartamPerc: 45, arFt: 2800 },
+  { id: "eltavolitas-mukorom", kategoriaId: "eltavolitas", nev: "Műköröm eltávolítás", valtozat: "Műköröm eltávolítás", idotartamPerc: 45, arFt: 3800 },
 ];
 
 // Díszítések – egyszerre egy választható közülük (vagy egyik sem)
@@ -114,7 +128,7 @@ export const diszitesek: Diszites[] = [
   {
     id: "egyszeru",
     nev: "Egyszerű díszítés",
-    leiras: "Pl. csillám vagy egyszerű minta néhány körmön.",
+    leiras: "Pl. csillám vagy egyszerű minta néhány körmön. Kb. 10 perccel hosszabb.",
     pluszPerc: 10,
     arMin: 500,
     arMax: 500,
@@ -122,8 +136,8 @@ export const diszitesek: Diszites[] = [
   {
     id: "komoly",
     nev: "Komolyabb díszítés",
-    leiras: "Pl. francia, kézzel festett minták, 3D díszek. A pontos ár a minta bonyolultságától függ.",
-    pluszPerc: 30,
+    leiras: "Pl. francia, babyboomer, kézzel festett minták, 3D díszek. Kb. 30–60 perccel hosszabb; a pontos ár a minta bonyolultságától függ.",
+    pluszPerc: 60, // 30–60 perc: a hosszabbik időt foglaljuk le
     arMin: 1000,
     arMax: 2500,
   },
@@ -147,7 +161,12 @@ export const nyitvatartas: NyitvatartasNap[] = [
 
 // --- Összesítés: szolgáltatás + díszítés ---
 // A böngésző és a szerver IS ezt használja, így biztosan ugyanazt számolják.
-// Nem létező díszítésnél null-t ad vissza.
+// Nem létező díszítésnél null-t ad vissza, és akkor is, ha a szolgáltatáshoz nem kérhető díszítés.
+
+// Kérhető-e díszítés ehhez a szolgáltatáshoz? (Eltávolításhoz nem.)
+export function diszitheto(szolgaltatas: Szolgaltatas): boolean {
+  return !kategoriak.find((k) => k.id === szolgaltatas.kategoriaId)?.diszitesNelkul;
+}
 
 export type Osszesites = {
   nev: string; // pl. "Épített műköröm – M méret + Komolyabb díszítés"
@@ -166,7 +185,7 @@ export function osszesites(szolgaltatas: Szolgaltatas, diszitesId: string | null
   let diszites: Diszites | null = null;
   if (diszitesId !== null) {
     diszites = diszitesek.find((d) => d.id === diszitesId) ?? null;
-    if (!diszites) return null;
+    if (!diszites || !diszitheto(szolgaltatas)) return null;
     nev += ` + ${diszites.nev}`;
     idotartamPerc += diszites.pluszPerc;
     arMin += diszites.arMin;

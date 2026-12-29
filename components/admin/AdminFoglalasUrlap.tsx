@@ -8,6 +8,7 @@ import {
   kategoriak,
   szolgaltatasok,
   diszitesek,
+  diszitheto,
   nyitvatartas,
   foglalasiSzabalyok,
   osszesites,
@@ -39,13 +40,23 @@ export default function AdminFoglalasUrlap({ foglalasok, most }: Props) {
   const [folyamatban, inditas] = useTransition();
 
   const szolgaltatas = szolgaltatasok.find((s) => s.id === szolgaltatasId)!;
-  const osszes = osszesites(szolgaltatas, diszitesId)!;
+  // Eltávolításhoz nem kérhető díszítés: ilyenkor a korábban kiválasztott díszítés nem számít
+  const ervenyesDiszites = diszitheto(szolgaltatas) ? diszitesId : null;
+  const osszes = osszesites(szolgaltatas, ervenyesDiszites)!;
   const utolsoNap = napHozzaad(most.datum, foglalasiSzabalyok.foglalhatoNapok - 1);
 
   // A választott napon szabad időpontok (az adminban nincs "2 órával előre" szabály)
   const idopontok =
     datum >= most.datum && datum <= utolsoNap
-      ? szabadIdopontok({ datum, idotartamPerc: osszes.idotartamPerc, nyitvatartas, foglalasok, most, minElooPerc: 0 })
+      ? szabadIdopontok({
+          datum,
+          idotartamPerc: osszes.idotartamPerc,
+          nyitvatartas,
+          napVege: foglalasiSzabalyok.napVege,
+          foglalasok,
+          most,
+          minElooPerc: 0,
+        })
       : [];
   const ervenyesIdo = kivetel
     ? /^([01]\d|2[0-3]):[0-5]\d$/.test(kivetelIdo)
@@ -74,7 +85,7 @@ export default function AdminFoglalasUrlap({ foglalasok, most }: Props) {
     inditas(async () => {
       const eredmeny = await adminFoglalasFelvetele({
         szolgaltatasId,
-        diszitesId,
+        diszitesId: ervenyesDiszites,
         datum,
         ido: ervenyesIdo,
         kivetel,
@@ -123,7 +134,8 @@ export default function AdminFoglalasUrlap({ foglalasok, most }: Props) {
         <label className="block text-sm">
           <span className="font-medium text-stone-700">Díszítés</span>
           <select
-            value={diszitesId ?? ""}
+            value={ervenyesDiszites ?? ""}
+            disabled={!diszitheto(szolgaltatas)}
             onChange={(e) => setDiszitesId(e.target.value || null)}
             className={mezoStilus()}
           >

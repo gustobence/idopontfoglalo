@@ -7,7 +7,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { kategoriak, szolgaltatasok, formazAr, formazIdotartam } from "@/lib/salon";
 
-// Minden kategória saját, halvány színt kap az alappalettából (rózsa, babakék, mályva),
+// Minden kategória saját, halvány színt kap az alappalettából (rózsa, babakék, mályva, bézs),
 // így az árlista színesebb, de harmonikus marad. (A Tailwind miatt a teljes osztályneveket kell leírni.)
 const KATEGORIA_SZINEK = [
   {
@@ -34,6 +34,14 @@ const KATEGORIA_SZINEK = [
     pipa: "border-pink-500 bg-pink-500",
     keret: "border-pink-200",
   },
+  {
+    fejlec: "bg-gradient-to-br from-amber-100 to-amber-50",
+    ikon: "bg-amber-500",
+    kivalasztott: "border-amber-400 bg-amber-50 ring-1 ring-amber-200",
+    hover: "hover:border-amber-300 hover:bg-amber-50/60",
+    pipa: "border-amber-600 bg-amber-600",
+    keret: "border-amber-200",
+  },
 ];
 
 export default function SzolgaltatasValaszto() {
@@ -45,9 +53,9 @@ export default function SzolgaltatasValaszto() {
 
   return (
     <>
-      {/* Asztali nézetben a három kártya közös sorokra oszlik (subgrid): fejléc / változatok / megjegyzés.
+      {/* Asztali nézetben két kártya van egymás mellett, közös sorokra osztva (subgrid): fejléc / változatok / megjegyzés.
           Így a fejlécek mindig egy magasságban vannak, akkor is, ha valamelyik leírás hosszabb. */}
-      <div className="mt-8 grid gap-4 md:grid-cols-3">
+      <div className="mt-8 grid gap-4 md:grid-cols-2">
         {kategoriak.map((kategoria, index) => {
           const valtozatok = szolgaltatasok.filter((s) => s.kategoriaId === kategoria.id);
           const aktivKategoria = kivalasztott?.kategoriaId === kategoria.id;

@@ -16,6 +16,7 @@ import {
   formazArSav,
   formazIdotartam,
   diszitesek,
+  diszitheto,
   osszesites,
   type Szolgaltatas,
 } from "@/lib/salon";
@@ -177,6 +178,7 @@ export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }
       datum,
       idotartamPerc,
       nyitvatartas,
+      napVege: foglalasiSzabalyok.napVege,
       foglalasok,
       most: most!,
       minElooPerc: foglalasiSzabalyok.minElorePerc,
@@ -287,7 +289,7 @@ export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }
     inditas(async () => {
       const eredmeny = await foglalasLetrehozasa({
         szolgaltatasId: szolgaltatas.id,
-        diszitesId, // csak a választást küldjük – az árat és az időt a szerver számolja
+        diszitesId: osszes.diszites?.id ?? null, // csak a választást küldjük – az árat és az időt a szerver számolja
         datum: aktivNap,
         ido: ervenyesIdo,
         adatok,
@@ -405,31 +407,33 @@ export default function FoglalasFolyamat({ szolgaltatas, foglalasok, tesztuzem }
       {/* ===== 1. LÉPÉS: díszítés, nap, időpont ===== */}
       {lepes === "idopont" && (
         <div className="mt-6 space-y-5">
-          {/* Blokk: díszítés – halvány rózsaszín */}
-          <Blokk szin="rozsa" cim="Kérsz díszítést?">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <DiszitesOpcio
-                cim="Nem kérek"
-                leiras="Egyszínű, díszítés nélkül."
-                plusz={null}
-                kivalasztva={diszitesId === null}
-                onValaszt={() => diszitesValasztas(null)}
-              />
-              {diszitesek.map((d) => (
+          {/* Blokk: díszítés – halvány rózsaszín (eltávolításnál nincs) */}
+          {diszitheto(szolgaltatas) && (
+            <Blokk szin="rozsa" cim="Kérsz díszítést?">
+              <div className="grid gap-3 sm:grid-cols-3">
                 <DiszitesOpcio
-                  key={d.id}
-                  cim={d.nev}
-                  leiras={d.leiras}
-                  plusz={`+${formazArSav(d.arMin, d.arMax)}`}
-                  kivalasztva={diszitesId === d.id}
-                  onValaszt={() => diszitesValasztas(d.id)}
+                  cim="Nem kérek"
+                  leiras="Egyszínű, díszítés nélkül."
+                  plusz={null}
+                  kivalasztva={diszitesId === null}
+                  onValaszt={() => diszitesValasztas(null)}
                 />
-              ))}
-            </div>
-            <p className="mt-3 text-xs text-stone-500">
-              Tipp: a következő lépésben a megjegyzésbe leírhatod, milyen mintát szeretnél.
-            </p>
-          </Blokk>
+                {diszitesek.map((d) => (
+                  <DiszitesOpcio
+                    key={d.id}
+                    cim={d.nev}
+                    leiras={d.leiras}
+                    plusz={`+${formazArSav(d.arMin, d.arMax)}`}
+                    kivalasztva={diszitesId === d.id}
+                    onValaszt={() => diszitesValasztas(d.id)}
+                  />
+                ))}
+              </div>
+              <p className="mt-3 text-xs text-stone-500">
+                Tipp: a következő lépésben a megjegyzésbe leírhatod, milyen mintát szeretnél.
+              </p>
+            </Blokk>
+          )}
 
           {/* Blokk: nap és időpont – halvány bézs */}
           <Blokk szin="kek" cim="Válassz napot és időpontot">

@@ -124,6 +124,7 @@ export async function foglalasLetrehozasa(bemenet: unknown): Promise<FoglalasEre
       datum,
       idotartamPerc: osszes.idotartamPerc,
       nyitvatartas,
+      napVege: foglalasiSzabalyok.napVege,
       foglalasok,
       most,
       minElooPerc: foglalasiSzabalyok.minElorePerc,
