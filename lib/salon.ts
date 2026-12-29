@@ -8,7 +8,6 @@
 export type Kategoria = {
   id: string;
   nev: string;
-  leiras: string;
   valtozatMagyarazat?: string; // pl. mit jelent az S / M / L (a "?" = nem kötelező)
   diszitesNelkul?: boolean; // true = ehhez nem kérhető díszítés (pl. eltávolítás)
 };
@@ -81,25 +80,21 @@ export const kategoriak: Kategoria[] = [
   {
     id: "gellakk",
     nev: "Géllakk",
-    leiras: "Tartós, fényes szín a saját körmödre.",
     valtozatMagyarazat: "A méret a köröm hosszát jelöli: S – rövid, M – közepes.",
   },
   {
     id: "epites",
     nev: "Épített műköröm",
-    leiras: "Zselés építés, formára és hosszra szabva.",
     valtozatMagyarazat: MERET_MAGYARAZAT,
   },
   {
     id: "toltes",
     nev: "Töltés",
-    leiras: "A meglévő műköröm felújítása, a kinövés pótlása.",
     valtozatMagyarazat: MERET_MAGYARAZAT,
   },
   {
     id: "eltavolitas",
     nev: "Eltávolítás",
-    leiras: "A régi géllakk vagy műköröm leszedése.",
     diszitesNelkul: true,
   },
 ];

@@ -54,7 +54,7 @@ export default function SzolgaltatasValaszto() {
   return (
     <>
       {/* Asztali nézetben két kártya van egymás mellett, közös sorokra osztva (subgrid): fejléc / változatok / megjegyzés.
-          Így a fejlécek mindig egy magasságban vannak, akkor is, ha valamelyik leírás hosszabb. */}
+          Így az egymás melletti kártyák részei mindig egy magasságban vannak. */}
       <div className="mt-8 grid gap-4 md:grid-cols-2">
         {kategoriak.map((kategoria, index) => {
           const valtozatok = szolgaltatasok.filter((s) => s.kategoriaId === kategoria.id);
@@ -73,7 +73,6 @@ export default function SzolgaltatasValaszto() {
                   <span className={`h-2.5 w-2.5 rounded-full ${szin.ikon}`} />
                   <h3 className="text-lg font-semibold text-stone-900">{kategoria.nev}</h3>
                 </div>
-                <p className="mt-1 text-sm text-stone-600">{kategoria.leiras}</p>
               </div>
 
               {/* Változatok: mindegyik egy kiválasztható sor */}
@@ -120,6 +119,7 @@ export default function SzolgaltatasValaszto() {
 
       {/* Alsó sáv: csak akkor jelenik meg, ha van kiválasztott szolgáltatás */}
       {/* inert: elrejtve a képernyőolvasó és a Tab billentyű sem éri el; aria-live: megjelenéskor felolvassa */}
+      {/* --cimke-hely (app/layout.tsx): a Netlify jobb alsó címkéje fölé emeli a gombot; széles képernyőn nem ér össze */}
       <div
         inert={!kivalasztott}
         aria-live="polite"
@@ -127,7 +127,7 @@ export default function SzolgaltatasValaszto() {
           kivalasztott ? "translate-y-0" : "pointer-events-none translate-y-full"
         }`}
       >
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4 max-xl:mb-(--cimke-hely)">
           <div className="min-w-0">
             <p className="text-xs uppercase tracking-wider text-stone-500">Kiválasztva</p>
             <p className="truncate font-medium text-stone-900">
