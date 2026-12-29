@@ -119,7 +119,6 @@ export default function SzolgaltatasValaszto() {
 
       {/* Alsó sáv: csak akkor jelenik meg, ha van kiválasztott szolgáltatás */}
       {/* inert: elrejtve a képernyőolvasó és a Tab billentyű sem éri el; aria-live: megjelenéskor felolvassa */}
-      {/* --cimke-hely (app/layout.tsx): a Netlify jobb alsó címkéje fölé emeli a gombot; széles képernyőn nem ér össze */}
       <div
         inert={!kivalasztott}
         aria-live="polite"
@@ -127,7 +126,7 @@ export default function SzolgaltatasValaszto() {
           kivalasztott ? "translate-y-0" : "pointer-events-none translate-y-full"
         }`}
       >
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4 max-xl:mb-(--cimke-hely)">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4">
           <div className="min-w-0">
             <p className="text-xs uppercase tracking-wider text-stone-500">Kiválasztva</p>
             <p className="truncate font-medium text-stone-900">

@@ -28,10 +28,6 @@ export const metadata: Metadata = {
   },
 };
 
-// A Netlify ingyenes csomagja "Powered by Netlify" címkét tesz a jobb alsó sarokba (kb. 64 px magas).
-// Ennyi helyet hagyunk neki az oldal alján, hogy ne takarjon gombot vagy linket. Más tárhelyen 0.
-const cimkeHely = process.env.TARHELY?.trim().toLowerCase() === "netlify" ? "4rem" : "0px";
-
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -40,10 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-scroll-behavior="smooth"
       className={`${geistSans.variable} h-full antialiased`}
     >
-      <body
-        className="min-h-full flex flex-col pb-(--cimke-hely)"
-        style={{ "--cimke-hely": cimkeHely } as React.CSSProperties}
-      >
+      <body className="min-h-full flex flex-col">
         <DemoSav />
         {children}
       </body>
